@@ -39,6 +39,7 @@ export function renderHome(root, nav) {
       <div class="toolbar">
         <button class="chip-btn" data-act="tag"></button>
         <div class="toolbar-right">
+          <button class="chip-btn square" data-act="random" aria-label="ランダム">${icon('shuffle', 20)}</button>
           <button class="chip-btn square" data-act="calendar" aria-label="全体カレンダー">${icon('calendar', 20)}</button>
           <button class="chip-btn square" data-act="stats" aria-label="全体統計">${icon('chart', 20)}</button>
           <button class="chip-btn today-btn" data-act="today" hidden>今日に戻る</button>
@@ -259,6 +260,9 @@ export function renderHome(root, nav) {
         break;
       case 'stats':
         nav('#/stats/all');
+        break;
+      case 'random':
+        nav('#/random');
         break;
       case 'tag':
         openTagFilter();

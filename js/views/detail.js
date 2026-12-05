@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { openSheet, confirmDialog, toast, pressAnim, popAnim, placeholderStyle } from '../ui.js';
 import { click, haptic } from '../feedback.js';
 import { openCounterEditor, openTagEditor, openInfoEditor } from './editor.js';
+import { openViewer } from './viewer.js';
 
 // 展開状態（カウンターごと・個別に保持）
 const expanded = new Map(); // cid -> Set('y2026', 'm2026-8')
@@ -48,6 +49,12 @@ export function renderDetail(root, nav, cid) {
           <button class="action" data-act="stats">${icon('chart', 22)}<span>グラフ</span></button>
           <button class="action" data-act="pin">${icon('pin', 22)}<span></span></button>
         </div>
+      </section>
+      <section class="section">
+        <div class="section-head"><h2 class="section-title">ギャラリー <span class="gal-n"></span></h2>
+          <button class="text-btn" data-act="random-here">${icon('shuffle', 16)} ランダム</button></div>
+        <div class="gallery"></div>
+        <input type="file" accept="image/*" multiple hidden class="gal-input">
       </section>
       <section class="section">
         <h2 class="section-title">記録</h2>
@@ -154,7 +161,33 @@ export function renderDetail(root, nav, cid) {
       .join('');
   }
 
+  async function paintGallery() {
+    const c = S.counter(cid);
+    const box = $('.gallery', el);
+    $('.gal-n', el).textContent = c.gallery.length ? `${c.gallery.length}枚` : '';
+    const urls = await Promise.all(c.gallery.map((id) => S.thumbURL(id)));
+    box.innerHTML =
+      `<button class="gal-add" data-act="gal-add">${icon('plus', 24)}<span>画像を追加</span></button>` +
+      c.gallery.map((id, i) => `<button class="gal-item" data-gi="${i}" aria-label="画像${i + 1}"><img src="${urls[i] || ''}" alt="" loading="lazy" decoding="async"></button>`).join('');
+    if (!c.gallery.length) box.insertAdjacentHTML('beforeend', '<p class="gal-hint muted">関連する画像を追加すると、ランダム画面に出てきます（複数まとめて選べます）</p>');
+  }
+
+  const galInput = $('.gal-input', el);
+  galInput.addEventListener('change', async () => {
+    const files = [...(galInput.files || [])];
+    galInput.value = '';
+    if (!files.length) return;
+    const addBtn = $('.gal-add', el);
+    addBtn.classList.add('loading');
+    const label = $('span', addBtn);
+    const n = await S.addGalleryImages(cid, files, (d, t) => {
+      if (label) label.textContent = `${d} / ${t}`;
+    });
+    toast(n === files.length ? `${n}枚追加しました` : `${n}枚追加しました（${files.length - n}枚は読み込めませんでした）`);
+  });
+
   function paintAll() {
+    paintGallery();
     paintHero();
     paintHead();
     paintTree();
@@ -177,6 +210,11 @@ export function renderDetail(root, nav, cid) {
     const row = e.target.closest('.tree-row[data-key]');
     if (row) {
       toggle(row);
+      return;
+    }
+    const gi = e.target.closest('[data-gi]');
+    if (gi) {
+      openViewer(cid, Number(gi.dataset.gi));
       return;
     }
     const dayRow = e.target.closest('.tree-row[data-day]');
@@ -220,6 +258,12 @@ export function renderDetail(root, nav, cid) {
         break;
       case 'tags':
         openTagEditor(c);
+        break;
+      case 'gal-add':
+        galInput.click();
+        break;
+      case 'random-here':
+        nav(`#/random/${encodeURIComponent(cid)}`);
         break;
       case 'add-info':
         openInfoEditor(c, null);

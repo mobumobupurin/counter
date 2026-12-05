@@ -109,7 +109,7 @@ export async function deleteCounterCascade(counter) {
   const keys = await reqP(idx.getAllKeys(counter.id));
   const rs = tx.objectStore('records');
   for (const k of keys) rs.delete(k);
-  for (const imgId of [counter.iconImageId, counter.detailImageId]) {
+  for (const imgId of [counter.iconImageId, counter.detailImageId, ...(counter.gallery || [])]) {
     if (imgId) tx.objectStore('images').delete(imgId);
   }
   await txDone(tx);

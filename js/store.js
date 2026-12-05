@@ -61,6 +61,8 @@ function normalizeCounter(c, i) {
         }))
       : [],
     pinned: !!c.pinned,
+    // ギャラリー（ランダム表示用の関連画像）。古いデータには無いので空配列で補う
+    gallery: Array.isArray(c.gallery) ? c.gallery.filter((x) => typeof x === 'string') : [],
     v: DATA_VERSION,
   };
 }
@@ -352,7 +354,7 @@ export async function deleteCounter(id) {
   const c = state.byId.get(id);
   if (!c) return;
   await db.deleteCounterCascade(c);
-  for (const img of [c.iconImageId, c.detailImageId]) revokeImage(img);
+  for (const img of [c.iconImageId, c.detailImageId, ...c.gallery]) revokeImage(img);
   state.counters = state.counters.filter((x) => x.id !== id);
   state.byId.delete(id);
   const days = state.recs.get(id);
@@ -467,9 +469,11 @@ export async function preloadImages() {
 }
 
 function revokeImage(id) {
-  const url = state.imageURLs.get(id);
-  if (url) URL.revokeObjectURL(url);
-  state.imageURLs.delete(id);
+  for (const key of [id, id + '#t']) {
+    const url = state.imageURLs.get(key);
+    if (url) URL.revokeObjectURL(url);
+    state.imageURLs.delete(key);
+  }
 }
 async function deleteImage(id) {
   revokeImage(id);
@@ -477,6 +481,73 @@ async function deleteImage(id) {
 }
 export async function discardImage(id) {
   if (id) await deleteImage(id);
+}
+
+// ---------- ギャラリー ----------
+const GALLERY_MAX = 1800; // 表示用
+const THUMB_MAX = 420; // 一覧用サムネイル
+
+/** 画像ファイルを複数まとめてギャラリーに追加。onProgress(done, total) */
+export async function addGalleryImages(cid, files, onProgress) {
+  const c = state.byId.get(cid);
+  if (!c) return 0;
+  const added = [];
+  let i = 0;
+  for (const f of files) {
+    try {
+      const blob = await resizeImage(f, GALLERY_MAX);
+      const thumb = await resizeImage(blob, THUMB_MAX);
+      const id = uid();
+      await db.put('images', { id, blob, thumb });
+      added.push(id);
+    } catch (e) {
+      console.error(e);
+    }
+    onProgress?.(++i, files.length);
+  }
+  if (added.length) {
+    c.gallery = [...c.gallery, ...added];
+    await db.put('counters', c);
+    emit({ type: 'counters', cid });
+  }
+  return added.length;
+}
+
+export async function removeGalleryImage(cid, imgId) {
+  const c = state.byId.get(cid);
+  if (!c) return;
+  c.gallery = c.gallery.filter((x) => x !== imgId);
+  await db.put('counters', c);
+  await deleteImage(imgId);
+  emit({ type: 'counters', cid });
+}
+
+/** ギャラリー画像の並びを変える（先頭へ移動など） */
+export async function setGallery(cid, ids) {
+  const c = state.byId.get(cid);
+  if (!c) return;
+  c.gallery = ids;
+  await db.put('counters', c);
+  emit({ type: 'counters', cid });
+}
+
+/** サムネイル URL（無ければ本体） */
+export async function thumbURL(id) {
+  if (!id) return null;
+  const key = id + '#t';
+  if (state.imageURLs.has(key)) return state.imageURLs.get(key);
+  const row = await db.get('images', id);
+  if (!row) return null;
+  const url = URL.createObjectURL(row.thumb || row.blob);
+  state.imageURLs.set(key, url);
+  return url;
+}
+
+/** ランダム表示に使える画像一覧（ギャラリー＋アイコン＋詳細画像、重複なし） */
+export function imagesOf(c) {
+  const ids = [...c.gallery];
+  for (const x of [c.detailImageId, c.iconImageId]) if (x && !ids.includes(x)) ids.push(x);
+  return ids;
 }
 
 // ---------- バックアップ ----------
@@ -503,6 +574,7 @@ export async function exportBackup() {
       data: await blobToDataURL(im.blob),
       source: im.source ? await blobToDataURL(im.source) : null,
       crop: im.crop ?? null,
+      thumb: im.thumb ? await blobToDataURL(im.thumb) : null,
     });
   }
   return {
@@ -525,7 +597,8 @@ export async function importBackup(data) {
   for (const im of data.images || []) {
     const blob = await (await fetch(im.data)).blob();
     const source = im.source ? await (await fetch(im.source)).blob() : null;
-    await db.put('images', { id: im.id, blob, source, crop: im.crop ?? null });
+    const thumb = im.thumb ? await (await fetch(im.thumb)).blob() : null;
+    await db.put('images', { id: im.id, blob, source, crop: im.crop ?? null, thumb });
   }
   const recs = (data.records || []).filter((r) => r && r.counterId && typeof r.day === 'string');
   for (const r of recs) await db.addRecord({ counterId: r.counterId, day: r.day, ts: r.ts ?? parseDayKey(r.day).getTime() });
