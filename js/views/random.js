@@ -1,6 +1,9 @@
-// ランダム画面：登録した画像からランダムに1枚表示し、その場でカウントもできる
+// ランダム画面（TikTok風）
+//   上へスワイプ … 次のカウンター（ランダム）／ 下へスワイプ … 前に戻る
+//   横へスワイプ … 同じカウンターの別の画像
+//   ♥ボタン・ダブルタップ … カウント＋1
 import * as S from '../store.js';
-import { h, esc, $, fmtCount, fmtYMD, parseDayKey, todayKey } from '../util.js';
+import { h, esc, $, $$, fmtCount, fmtYMD, parseDayKey, todayKey, debounce } from '../util.js';
 import { icon } from '../icons.js';
 import { openSheet, toast, pressAnim, popAnim, placeholderStyle } from '../ui.js';
 import { click, haptic } from '../feedback.js';
@@ -8,59 +11,51 @@ import { click, haptic } from '../feedback.js';
 // 画面を離れても保持する状態
 const keep = {
   tag: null, // 対象タグ（null = すべて）
-  history: [], // 表示した {cid, img} の履歴（「1つ前」用）
+  last: null, // 最後に見ていた {cid, img}
 };
-const HISTORY_MAX = 50;
+const AHEAD = 3; // 先読みしておく枚数
+const MAX_SLIDES = 60; // これを超えたら古いものから捨てる
 
 const rand = (n) => Math.floor(Math.random() * n);
+
+function hintSeen() {
+  try {
+    return localStorage.getItem('counter.randomHint') === '1';
+  } catch {
+    return true;
+  }
+}
+function markHintSeen() {
+  try {
+    localStorage.setItem('counter.randomHint', '1');
+  } catch {
+    /* noop */
+  }
+}
 
 export function renderRandom(root, nav, startCid) {
   root.innerHTML = '';
   const el = h(`
     <div class="random-page">
-      <div class="random-stage">
-        <img class="random-bg" alt="" aria-hidden="true">
-        <img class="random-img" alt="">
-      </div>
+      <div class="feed"></div>
       <header class="random-top">
         <button class="back-btn glass-pill" data-act="back">${icon('back', 22)}<span>戻る</span></button>
         <div class="nav-spacer"></div>
         <button class="chip-btn glass" data-act="tag"></button>
       </header>
-      <div class="random-panel">
-        <button class="random-who" data-act="detail">
-          <span class="random-avatar"></span>
-          <span class="random-text">
-            <span class="random-name"></span>
-            <span class="random-sub"></span>
-          </span>
-          ${icon('chevR', 18, 'chev')}
-        </button>
-        <div class="random-actions">
-          <button class="r-btn" data-act="prev" aria-label="1つ前に戻る">${icon('undo', 22)}<span>1つ前</span></button>
-          <button class="r-btn" data-act="other-image">${icon('image', 22)}<span>この中の別の画像</span></button>
-          <button class="r-btn primary" data-act="shuffle">${icon('shuffle', 24)}<span>別のにする</span></button>
-        </div>
-        <div class="random-count">
-          <span class="rc-label"></span>
-          <div class="qc-ctrl">
-            <button class="round-btn" data-act="dec" aria-label="1減らす">${icon('minus', 22)}</button>
-            <span class="qc-num"></span>
-            <button class="round-btn accent big" data-act="inc" aria-label="1増やす">${icon('plus', 26)}</button>
-          </div>
-        </div>
-      </div>
       <div class="random-empty" hidden></div>
     </div>`);
   root.appendChild(el);
+  const feed = $('.feed', el);
 
-  let cur = null; // {cid, img}
+  /** @type {{cid:string, img:string, el:HTMLElement}[]} */
+  let slides = [];
+  let current = 0;
 
-  // 対象（タグで絞り込み、画像が1枚以上あるもの）
+  // ---------- 対象と抽選 ----------
   function pool() {
     return S.counters().filter((c) => (!keep.tag || c.tags.includes(keep.tag)) && S.imagesOf(c).length > 0);
   }
-
   function pickCounter(excludeCid) {
     const list = pool();
     if (!list.length) return null;
@@ -68,69 +63,169 @@ export function renderRandom(root, nav, startCid) {
     const from = others.length ? others : list;
     return from[rand(from.length)];
   }
-
-  function pickImage(c, excludeImg) {
+  function pickImage(c) {
     const imgs = S.imagesOf(c);
-    const others = imgs.filter((x) => x !== excludeImg);
-    const from = others.length ? others : imgs;
-    return from[rand(from.length)];
+    return imgs[rand(imgs.length)];
+  }
+  const imgsOfId = (cid) => {
+    const c = S.counter(cid);
+    return c ? S.imagesOf(c) : [];
+  };
+
+  // ---------- スライド ----------
+  function slideHTML(c) {
+    const imgs = S.imagesOf(c);
+    return `
+      <section class="slide" data-cid="${esc(c.id)}">
+        <div class="strip">
+          ${imgs.map((id) => `<div class="frame" data-img="${esc(id)}"><img class="frame-bg" alt="" aria-hidden="true"><img class="frame-img" alt=""></div>`).join('')}
+        </div>
+        <div class="slide-shade"></div>
+        <aside class="rail">
+          <button class="rail-btn avatar" data-act="detail" aria-label="${esc(c.name)}の詳細"></button>
+          <button class="rail-btn like" data-act="like" aria-label="カウント＋1">
+            <span class="heart">${icon('heart', 36)}</span>
+            <span class="rail-num total"></span>
+          </button>
+          <button class="rail-btn minus" data-act="dec" aria-label="カウント−1">
+            <span class="minus-face">${icon('minus', 20)}</span>
+          </button>
+        </aside>
+        <div class="caption">
+          <button class="cap-name" data-act="detail"></button>
+          <div class="cap-sub"><span class="cap-today"></span><span class="cap-page"></span></div>
+          ${imgs.length > 1 ? `<div class="dots">${imgs.map(() => '<i></i>').join('')}</div>` : ''}
+        </div>
+      </section>`;
   }
 
-  function show(next, { push = true, dir = 1 } = {}) {
-    if (push && cur) {
-      keep.history.push(cur);
-      if (keep.history.length > HISTORY_MAX) keep.history.shift();
+  function addSlide(c, imgId) {
+    const node = h(slideHTML(c));
+    feed.appendChild(node);
+    const s = { cid: c.id, img: imgId || pickImage(c), el: node };
+    slides.push(s);
+    paintSlideInfo(s);
+    S.imageURL(c.iconImageId).then((u) => {
+      $('.avatar', node).innerHTML = u ? `<img src="${u}" alt="">` : `<span class="ph" style="${placeholderStyle(c.name)}">${esc([...c.name][0] || '?')}</span>`;
+    });
+    // 最初に表示する画像の位置へ横スクロール
+    const strip = $('.strip', node);
+    const idx = Math.max(0, S.imagesOf(c).indexOf(s.img));
+    s.ready = loadFrame(node, idx).then(() => {
+      strip.scrollLeft = idx * strip.clientWidth;
+      paintPage(s);
+    });
+    strip.addEventListener('scroll', debounce(() => onStripScroll(s), 60), { passive: true });
+    return s;
+  }
+
+  /** 画像は近くのものから順に読み込む */
+  async function loadFrame(node, i) {
+    const f = $$('.frame', node)[i];
+    if (!f || f.dataset.loaded) return;
+    f.dataset.loaded = '1';
+    const url = await S.imageURL(f.dataset.img);
+    $('.frame-img', f).src = url || '';
+    $('.frame-bg', f).src = url || '';
+  }
+  function loadAround(s) {
+    const imgs = imgsOfId(s.cid);
+    const i = imgs.indexOf(s.img);
+    for (const j of [i, i + 1, i - 1]) if (j >= 0 && j < imgs.length) loadFrame(s.el, j);
+  }
+
+  function onStripScroll(s) {
+    const strip = $('.strip', s.el);
+    const imgs = imgsOfId(s.cid);
+    const i = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
+    if (imgs[i] && imgs[i] !== s.img) {
+      s.img = imgs[i];
+      haptic();
+      if (slides[current] === s) keep.last = { cid: s.cid, img: s.img };
     }
-    cur = next;
-    paint(dir);
+    paintPage(s);
+    loadAround(s);
   }
 
-  function shuffle() {
-    const c = pickCounter(cur?.cid);
-    if (!c) return paintEmpty();
-    show({ cid: c.id, img: pickImage(c) });
+  function paintPage(s) {
+    const imgs = imgsOfId(s.cid);
+    const i = imgs.indexOf(s.img);
+    $('.cap-page', s.el).textContent = imgs.length > 1 ? `画像 ${i + 1} / ${imgs.length}` : '';
+    $$('.dots i', s.el).forEach((d, j) => d.classList.toggle('on', j === i));
   }
 
-  async function paint(dir = 1) {
-    const c = cur && S.counter(cur.cid);
-    if (!c || !S.imagesOf(c).includes(cur.img)) {
-      // 削除などで表示中のものが無くなった
-      cur = null;
-      return shuffle();
+  function paintSlideInfo(s) {
+    const c = S.counter(s.cid);
+    if (!c) return;
+    $('.cap-name', s.el).textContent = c.name;
+    $('.total', s.el).textContent = fmtCount(S.total(c.id));
+    const sd = S.selectedDay();
+    const n = S.countOn(c.id, sd);
+    $('.cap-today', s.el).textContent = `${sd === todayKey() ? '今日' : fmtYMD(parseDayKey(sd))} ${n}回`;
+    $('.like', s.el).classList.toggle('liked', n > 0);
+    $('.minus', s.el).toggleAttribute('data-disabled', n === 0);
+  }
+
+  function fillAhead() {
+    while (slides.length - current - 1 < AHEAD) {
+      const prev = slides[slides.length - 1];
+      const c = pickCounter(prev?.cid);
+      if (!c) break;
+      addSlide(c);
     }
+    // 古いスライドを捨てる（見えている位置は保つ）
+    if (slides.length > MAX_SLIDES && current > 10) {
+      const n = slides.length - MAX_SLIDES;
+      const hgt = feed.clientHeight;
+      for (const s of slides.splice(0, n)) s.el.remove();
+      current -= n;
+      feed.scrollTop -= n * hgt;
+    }
+  }
+
+  function onFeedScroll() {
+    const i = Math.round(feed.scrollTop / Math.max(1, feed.clientHeight));
+    if (i !== current && slides[i]) {
+      current = i;
+      haptic();
+      const s = slides[i];
+      keep.last = { cid: s.cid, img: s.img };
+      paintSlideInfo(s);
+      loadAround(s);
+      fillAhead();
+    }
+  }
+  feed.addEventListener('scroll', debounce(onFeedScroll, 50), { passive: true });
+
+  function build(first) {
+    feed.innerHTML = '';
+    slides = [];
+    current = 0;
+    if (!pool().length) return paintEmpty();
     $('.random-empty', el).hidden = true;
     el.classList.remove('is-empty');
-    const url = await S.imageURL(cur.img);
-    const main = $('.random-img', el);
-    const bg = $('.random-bg', el);
-    main.src = url || '';
-    bg.src = url || '';
-    main.animate(
-      [
-        { opacity: 0, transform: `translateX(${dir * 40}px) scale(.98)` },
-        { opacity: 1, transform: 'none' },
-      ],
-      { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }
-    );
-    const iconUrl = await S.imageURL(c.iconImageId);
-    $('.random-avatar', el).innerHTML = iconUrl
-      ? `<img src="${iconUrl}" alt="">`
-      : `<span class="ph" style="${placeholderStyle(c.name)}">${esc([...c.name][0] || '?')}</span>`;
-    $('.random-name', el).textContent = c.name;
-    const imgs = S.imagesOf(c);
-    $('.random-sub', el).textContent = `画像 ${imgs.indexOf(cur.img) + 1} / ${imgs.length} ・ 累計 ${fmtCount(S.total(c.id))}回`;
-    $('[data-act="other-image"]', el).toggleAttribute('data-disabled', imgs.length < 2);
-    $('[data-act="prev"]', el).toggleAttribute('data-disabled', !keep.history.length);
-    paintCount();
+    const fc = first && S.counter(first.cid);
+    const c0 = fc && S.imagesOf(fc).length && (!keep.tag || fc.tags.includes(keep.tag)) ? fc : pickCounter(null);
+    const s0 = addSlide(c0, first && S.imagesOf(c0).includes(first.img) ? first.img : null);
+    keep.last = { cid: s0.cid, img: s0.img };
+    fillAhead();
+    feed.scrollTop = 0;
+    if (!hintSeen()) showHint();
   }
 
-  function paintCount() {
-    if (!cur) return;
-    const sd = S.selectedDay();
-    const n = S.countOn(cur.cid, sd);
-    $('.rc-label', el).textContent = sd === todayKey() ? '今日の回数' : `${fmtYMD(parseDayKey(sd))} の回数`;
-    $('.qc-num', el).textContent = String(n);
-    $('[data-act="dec"]', el).toggleAttribute('data-disabled', n === 0);
+  function showHint() {
+    const hint = h(`<div class="swipe-hint">
+      <div class="hint-row">${icon('swipeUp', 28)}<span>上にスワイプで次へ</span></div>
+      <div class="hint-row">${icon('swipeSide', 28)}<span>横にスワイプで別の画像</span></div>
+      <div class="hint-row">${icon('heart', 28)}<span>ダブルタップでカウント</span></div>
+      <button class="primary-btn">OK</button>
+    </div>`);
+    el.appendChild(hint);
+    hint.addEventListener('click', () => {
+      markHintSeen();
+      hint.classList.add('hide');
+      setTimeout(() => hint.remove(), 250);
+    });
   }
 
   function paintTag() {
@@ -138,7 +233,6 @@ export function renderRandom(root, nav, startCid) {
   }
 
   function paintEmpty() {
-    cur = null;
     el.classList.add('is-empty');
     const box = $('.random-empty', el);
     box.hidden = false;
@@ -167,22 +261,37 @@ export function renderRandom(root, nav, startCid) {
       const b = e.target.closest('[data-tag]');
       if (!b) return;
       keep.tag = b.dataset.all === '1' ? null : b.dataset.tag;
-      keep.history = [];
       sheet.close();
       paintTag();
-      cur = null;
-      shuffle();
+      build(null);
     });
   }
 
+  // ---------- カウント ----------
+  function like(s, x, y) {
+    click('up');
+    haptic();
+    S.increment(s.cid).catch(() => toast('保存に失敗しました'));
+    pressAnim($('.heart', s.el));
+    if (x !== undefined) burst(s.el, x, y);
+  }
+
+  /** ダブルタップした場所にハートを出す */
+  function burst(slideEl, x, y) {
+    const r = slideEl.getBoundingClientRect();
+    const b = h(`<div class="heart-burst" style="left:${x - r.left}px;top:${y - r.top}px">${icon('heart', 100)}</div>`);
+    b.style.setProperty('--rot', `${rand(30) - 15}deg`);
+    slideEl.appendChild(b);
+    setTimeout(() => b.remove(), 850);
+  }
+
+  // ---------- 操作 ----------
+  const slideOf = (node) => slides.find((s) => s.el === node.closest('.slide'));
+
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
-    if (!b) {
-      // 画像をタップすると操作パネルの表示／非表示
-      // （スワイプ直後のクリックは無視）
-      if (e.target.closest('.random-stage') && cur && Date.now() - swipedAt > 400) el.classList.toggle('ui-hidden');
-      return;
-    }
+    if (!b) return;
+    const s = slideOf(b);
     switch (b.dataset.act) {
       case 'back':
         history.back();
@@ -193,110 +302,106 @@ export function renderRandom(root, nav, startCid) {
       case 'all':
         keep.tag = null;
         paintTag();
-        shuffle();
+        build(null);
         break;
-      case 'shuffle':
-        pressAnim(b);
-        haptic();
-        click('tap');
-        shuffle();
-        break;
-      case 'other-image': {
-        if (!cur) return;
-        const c = S.counter(cur.cid);
-        if (S.imagesOf(c).length < 2) {
-          toast('このカウンターの画像は1枚だけです');
-          return;
-        }
-        pressAnim(b);
-        haptic();
-        show({ cid: c.id, img: pickImage(c, cur.img) });
-        break;
-      }
-      case 'prev': {
-        const prev = keep.history.pop();
-        if (!prev) return;
-        pressAnim(b);
-        show(prev, { push: false, dir: -1 });
-        break;
-      }
       case 'detail':
-        if (cur) nav(`#/detail/${encodeURIComponent(cur.cid)}`);
+        if (s) nav(`#/detail/${encodeURIComponent(s.cid)}`);
         break;
-      case 'inc':
-        if (!cur) return;
-        pressAnim(b);
-        click('up');
-        haptic();
-        S.increment(cur.cid).catch(() => toast('保存に失敗しました'));
+      case 'like':
+        if (s) like(s);
         break;
       case 'dec':
-        if (!cur || S.countOn(cur.cid, S.selectedDay()) === 0) return;
-        pressAnim(b);
+        if (!s || S.countOn(s.cid, S.selectedDay()) === 0) return;
+        pressAnim($('.minus-face', b));
         click('down');
         haptic();
-        S.decrement(cur.cid);
+        S.decrement(s.cid);
         break;
     }
   });
 
-  // スワイプ：左へ＝別のにする、右へ＝1つ前
-  let sx = null;
-  let sy = null;
-  let swipedAt = 0;
-  const stage = $('.random-stage', el);
-  stage.addEventListener('pointerdown', (e) => {
-    sx = e.clientX;
-    sy = e.clientY;
+  // ダブルタップ＝カウント、シングルタップ＝操作表示の切り替え
+  let lastTap = null;
+  let singleTimer = null;
+  let downAt = null;
+  feed.addEventListener('pointerdown', (e) => {
+    downAt = { x: e.clientX, y: e.clientY, t: Date.now() };
   });
-  stage.addEventListener('pointerup', (e) => {
-    if (sx === null) return;
-    const dx = e.clientX - sx;
-    const dy = e.clientY - sy;
-    sx = sy = null;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)) return;
-    swipedAt = Date.now();
-    haptic();
-    if (dx < 0) shuffle();
-    else {
-      const prev = keep.history.pop();
-      if (prev) show(prev, { push: false, dir: -1 });
+  feed.addEventListener('pointerup', (e) => {
+    if (!downAt || e.target.closest('[data-act]')) return;
+    const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+    downAt = null;
+    if (moved > 12) return; // スワイプは無視
+    const now = Date.now();
+    if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+      clearTimeout(singleTimer);
+      lastTap = null;
+      const s = slideOf(e.target);
+      if (s) like(s, e.clientX, e.clientY);
+      return;
     }
+    lastTap = { t: now, x: e.clientX, y: e.clientY };
+    clearTimeout(singleTimer);
+    singleTimer = setTimeout(() => el.classList.toggle('ui-hidden'), 330);
   });
+  feed.addEventListener('dblclick', (e) => e.preventDefault());
+
+  // キーボード（iPad のキーボードなど）
+  const onKey = (e) => {
+    if (document.querySelector('.sheet-root')) return;
+    const s = slides[current];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      feed.scrollBy({ top: (e.key === 'ArrowDown' ? 1 : -1) * feed.clientHeight, behavior: 'smooth' });
+    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && s) {
+      const strip = $('.strip', s.el);
+      strip.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * strip.clientWidth, behavior: 'smooth' });
+    } else if (e.key === ' ' && s) {
+      e.preventDefault();
+      like(s);
+    }
+  };
+  document.addEventListener('keydown', onKey);
+
+  // 画面の向きや大きさが変わったら位置を合わせ直す
+  const onResize = debounce(() => {
+    feed.scrollTop = current * feed.clientHeight;
+    for (const s of slides) {
+      const strip = $('.strip', s.el);
+      strip.scrollLeft = Math.max(0, imgsOfId(s.cid).indexOf(s.img)) * strip.clientWidth;
+    }
+  }, 120);
+  window.addEventListener('resize', onResize);
 
   const unsub = S.subscribe((ev) => {
-    if (ev.type === 'count' && cur && ev.cid === cur.cid) {
-      paintCount();
-      popAnim($('.qc-num', el));
-      const c = S.counter(cur.cid);
-      const imgs = S.imagesOf(c);
-      $('.random-sub', el).textContent = `画像 ${imgs.indexOf(cur.img) + 1} / ${imgs.length} ・ 累計 ${fmtCount(S.total(c.id))}回`;
-    } else if (ev.type === 'counters') {
-      if (cur) paint(0);
-      else if (pool().length) shuffle();
+    if (ev.type === 'count') {
+      for (const s of slides) {
+        if (s.cid !== ev.cid) continue;
+        paintSlideInfo(s);
+        popAnim($('.total', s.el));
+      }
     } else if (ev.type === 'selectedDay') {
-      paintCount();
+      slides.forEach(paintSlideInfo);
+    } else if (ev.type === 'counters') {
+      // 画像の追加・削除があったら、今見ているものから作り直す
+      const cur = slides[current];
+      const still = cur && imgsOfId(cur.cid).includes(cur.img);
+      const changed = slides.some((s) => !S.counter(s.cid) || $$('.frame', s.el).length !== imgsOfId(s.cid).length);
+      if (changed || !still) build(still ? { cid: cur.cid, img: cur.img } : null);
+      else slides.forEach(paintSlideInfo);
     }
   });
 
   paintTag();
-  // 詳細画面から来たときはそのカウンターから、ホームから戻ってきたときは前回の最後の1枚から
   const startC = startCid && S.counter(startCid);
-  const last = startC ? null : keep.history.pop();
-  if (startC && S.imagesOf(startC).length) {
-    if (keep.history.length) keep.history = [];
-    cur = { cid: startC.id, img: pickImage(startC) };
-    paint(0);
-  } else if (last && S.counter(last.cid)) {
-    cur = last;
-    paint(0);
-  } else shuffle();
+  build(startC ? { cid: startC.id, img: null } : keep.last);
 
   return {
     destroy() {
       unsub();
-      // 次に開いたとき、最後に見ていた1枚から始められるようにする
-      if (cur) keep.history.push(cur);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      clearTimeout(singleTimer);
     },
   };
 }

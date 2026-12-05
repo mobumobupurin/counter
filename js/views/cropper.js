@@ -1,9 +1,13 @@
-// 画像トリミング（ドラッグで移動・ピンチ／スライダーで拡大縮小）
+// 画像トリミング
+//  ・枠の外も暗く表示して、画像全体を見ながら調整できる
+//  ・枠の外をドラッグしても動かせる、ピンチ／スライダー／ホイールで拡大縮小
+//  ・「全体を入れる」で画像全体を枠に収める（余白はぼかした画像で埋める）
+//  ・ダブルタップで「枠いっぱい」に戻す
 import { h, $, $$ } from '../util.js';
 import { icon } from '../icons.js';
 import { openSheet } from '../ui.js';
 
-const MAX_ZOOM = 8;
+const MAX_ZOOM = 8; // 枠いっぱいの何倍まで拡大できるか
 
 /** 比率の選択肢 */
 export const ASPECTS = {
@@ -27,143 +31,154 @@ export function openCropper(o) {
 
     const body = h(`
       <div class="cropper">
-        <div class="crop-stage-wrap">
-          <div class="crop-stage" aria-label="トリミング範囲。ドラッグで移動、ピンチで拡大縮小">
-            <img class="crop-img" alt="" draggable="false">
-            <div class="crop-grid"><i></i><i></i><i></i><i></i></div>
-          </div>
+        <div class="crop-area" aria-label="トリミング。ドラッグで移動、ピンチで拡大縮小">
+          <div class="crop-fill"><img alt="" draggable="false"></div>
+          <img class="crop-img" alt="" draggable="false">
+          <div class="crop-window"><div class="crop-grid"><i></i><i></i><i></i><i></i></div></div>
         </div>
         <div class="crop-zoom">
           <button type="button" class="icon-btn subtle" data-z="-1" aria-label="縮小">${icon('minus', 20)}</button>
           <input type="range" min="0" max="1000" value="0" aria-label="拡大率">
           <button type="button" class="icon-btn subtle" data-z="1" aria-label="拡大">${icon('plus', 20)}</button>
         </div>
+        <div class="crop-quick">
+          <button type="button" class="chip-btn small" data-fit="contain">${icon('fitIn', 16)}全体を入れる</button>
+          <button type="button" class="chip-btn small" data-fit="cover">${icon('fitFill', 16)}枠いっぱい</button>
+        </div>
         ${
           aspects.length > 1
-            ? `<div class="crop-aspects">${aspects
+            ? `<div class="crop-aspects"><span class="field-label">比率</span>${aspects
                 .map((k) => `<button type="button" class="chip-btn small" data-aspect="${k}">${ASPECTS[k].label}</button>`)
                 .join('')}</div>`
             : ''
         }
-        <div class="crop-foot">
-          <p class="hint">ドラッグで位置、ピンチやスライダーで大きさを調整できます</p>
-          <button type="button" class="text-btn" data-reset>リセット</button>
-        </div>
+        <p class="hint center">ドラッグで位置、ピンチやスライダーで大きさを調整（ダブルタップで枠いっぱいに戻ります）</p>
       </div>`);
 
-    const stage = $('.crop-stage', body);
-    const wrap = $('.crop-stage-wrap', body);
+    const area = $('.crop-area', body);
+    const win = $('.crop-window', body);
     const img = $('.crop-img', body);
+    const fill = $('.crop-fill', body); // 「全体を入れる」ときの余白（保存時と同じぼかし）
     const slider = $('input[type=range]', body);
     const url = URL.createObjectURL(o.source);
 
-    // 画像の元サイズ、枠のサイズ、表示倍率、画像左上の位置（枠基準）
-    let nw = 0;
-    let nh = 0;
-    let W = 0;
-    let H = 0;
-    let s = 1;
-    let minS = 1;
-    let tx = 0;
-    let ty = 0;
+    // nw,nh: 画像の元サイズ / AW,AH: 表示エリア / W,H: 切り取り枠 / ox,oy: 枠の左上（エリア基準）
+    // s: 表示倍率 / tx,ty: 画像左上の位置（枠基準）
+    let nw = 0, nh = 0, AW = 0, AH = 0, W = 0, H = 0, ox = 0, oy = 0;
+    let s = 1, coverS = 1, containS = 1, tx = 0, ty = 0;
 
     const aspectValue = () => ASPECTS[aspectKey].value ?? nw / nh;
 
-    function layoutFrame() {
-      const maxW = wrap.clientWidth || 320;
-      const maxH = Math.min(window.innerHeight * 0.5, 520);
+    function layout() {
+      AW = area.clientWidth || 320;
+      AH = Math.round(Math.min(window.innerHeight * 0.52, 560, Math.max(260, AW * 1.05)));
+      area.style.height = AH + 'px';
+      // 枠はエリアより一回り小さく（周りの画像が見えるように）
+      const pad = Math.max(18, Math.min(AW, AH) * 0.07);
       const a = aspectValue();
-      W = maxW;
+      W = AW - pad * 2;
       H = W / a;
-      if (H > maxH) {
-        H = maxH;
+      if (H > AH - pad * 2) {
+        H = AH - pad * 2;
         W = H * a;
       }
       W = Math.round(W);
       H = Math.round(H);
-      stage.style.width = W + 'px';
-      stage.style.height = H + 'px';
-      minS = Math.max(W / nw, H / nh); // 枠を必ず覆う最小倍率
+      ox = Math.round((AW - W) / 2);
+      oy = Math.round((AH - H) / 2);
+      for (const node of [win, fill]) Object.assign(node.style, { left: ox + 'px', top: oy + 'px', width: W + 'px', height: H + 'px' });
+      coverS = Math.max(W / nw, H / nh); // 枠を覆う倍率
+      containS = Math.min(W / nw, H / nh); // 全体が収まる倍率
     }
 
-    function clamp() {
-      s = Math.min(Math.max(s, minS), minS * MAX_ZOOM);
-      tx = Math.min(0, Math.max(W - nw * s, tx));
-      ty = Math.min(0, Math.max(H - nh * s, ty));
+    function clampAxis(t, imgSize, winSize) {
+      // 画像が枠より大きい → 枠に隙間ができないように / 小さい → 枠の中に収める
+      return imgSize >= winSize ? Math.min(0, Math.max(winSize - imgSize, t)) : Math.max(0, Math.min(winSize - imgSize, t));
     }
 
     function apply() {
-      clamp();
-      img.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
-      // スライダーは対数目盛り
-      slider.value = String(Math.round((Math.log(s / minS) / Math.log(MAX_ZOOM)) * 1000));
+      s = Math.min(Math.max(s, containS), coverS * MAX_ZOOM);
+      tx = clampAxis(tx, nw * s, W);
+      ty = clampAxis(ty, nh * s, H);
+      img.style.transform = `translate(${ox + tx}px, ${oy + ty}px) scale(${s})`;
+      const lo = Math.log(containS);
+      const hi = Math.log(coverS * MAX_ZOOM);
+      slider.value = String(Math.round(((Math.log(s) - lo) / Math.max(1e-6, hi - lo)) * 1000));
+      $$('[data-fit]', body).forEach((b) => {
+        const target = b.dataset.fit === 'cover' ? coverS : containS;
+        b.classList.toggle('active', Math.abs(s - target) / target < 0.01);
+      });
     }
 
-    /** 枠内の点 (px, py) を中心に倍率を変える */
-    function zoomAt(newS, px = W / 2, py = H / 2) {
-      newS = Math.min(Math.max(newS, minS), minS * MAX_ZOOM);
-      const ix = (px - tx) / s;
-      const iy = (py - ty) / s;
+    /** エリア内の点 (px, py) を中心に倍率を変える */
+    function zoomAt(newS, px = ox + W / 2, py = oy + H / 2) {
+      newS = Math.min(Math.max(newS, containS), coverS * MAX_ZOOM);
+      const ix = (px - ox - tx) / s;
+      const iy = (py - oy - ty) / s;
       s = newS;
-      tx = px - ix * s;
-      ty = py - iy * s;
+      tx = px - ox - ix * s;
+      ty = py - oy - iy * s;
       apply();
     }
 
-    /** 中心位置と倍率を保ったまま枠を作り直す */
+    function animateTo(fn) {
+      img.classList.add('smooth');
+      fn();
+      setTimeout(() => img.classList.remove('smooth'), 220);
+    }
+
+    function setCentered(newS) {
+      const c = currentCrop();
+      s = newS;
+      tx = W / 2 - c.cx * nw * s;
+      ty = H / 2 - c.cy * nh * s;
+      apply();
+    }
+
+    /** 中心位置と倍率（枠いっぱい基準）を保ったまま作り直す */
     function relayout(center, zoom) {
-      layoutFrame();
-      s = minS * zoom;
+      layout();
+      s = coverS * zoom;
       tx = W / 2 - center.cx * nw * s;
       ty = H / 2 - center.cy * nh * s;
       apply();
     }
 
     function currentCrop() {
-      return {
-        cx: (W / 2 - tx) / s / nw,
-        cy: (H / 2 - ty) / s / nh,
-        zoom: s / minS,
-        aspect: aspectKey,
-      };
+      return { cx: (W / 2 - tx) / s / nw, cy: (H / 2 - ty) / s / nh, zoom: s / coverS, aspect: aspectKey };
     }
 
     function paintAspectButtons() {
       $$('[data-aspect]', body).forEach((b) => b.classList.toggle('active', b.dataset.aspect === aspectKey));
     }
 
-    // ---------- 操作 ----------
+    // ---------- 操作（エリア全体で受け付ける） ----------
     const pointers = new Map();
     let pinch = null;
+    let lastTap = 0;
 
-    stage.addEventListener('pointerdown', (e) => {
-      stage.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    area.addEventListener('pointerdown', (e) => {
+      area.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
       if (pointers.size === 2) startPinch();
     });
 
     function startPinch() {
       const [a, b] = [...pointers.values()];
-      const r = stage.getBoundingClientRect();
-      pinch = {
-        dist: Math.hypot(a.x - b.x, a.y - b.y),
-        s,
-        mx: (a.x + b.x) / 2 - r.left,
-        my: (a.y + b.y) / 2 - r.top,
-      };
+      const r = area.getBoundingClientRect();
+      pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), s, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
     }
 
-    stage.addEventListener('pointermove', (e) => {
+    area.addEventListener('pointermove', (e) => {
       const prev = pointers.get(e.pointerId);
       if (!prev) return;
-      const cur = { x: e.clientX, y: e.clientY };
+      const cur = { ...prev, x: e.clientX, y: e.clientY };
       pointers.set(e.pointerId, cur);
       if (pointers.size >= 2 && pinch) {
         const [a, b] = [...pointers.values()];
-        const r = stage.getBoundingClientRect();
+        const r = area.getBoundingClientRect();
         const mx = (a.x + b.x) / 2 - r.left;
         const my = (a.y + b.y) / 2 - r.top;
-        // 2本指の中点の移動で平行移動、距離の変化で拡大縮小
         tx += mx - pinch.mx;
         ty += my - pinch.my;
         pinch.mx = mx;
@@ -177,43 +192,56 @@ export function openCropper(o) {
     });
 
     const endPointer = (e) => {
+      const p = pointers.get(e.pointerId);
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinch = null;
       if (pointers.size === 2) startPinch();
+      // ダブルタップ判定（ほとんど動かさずに2回タップ）
+      if (p && e.type === 'pointerup' && pointers.size === 0 && Math.hypot(p.x - p.sx, p.y - p.sy) < 8) {
+        const now = Date.now();
+        if (now - lastTap < 320) {
+          animateTo(() => setCentered(coverS));
+          lastTap = 0;
+        } else lastTap = now;
+      }
     };
-    stage.addEventListener('pointerup', endPointer);
-    stage.addEventListener('pointercancel', endPointer);
+    area.addEventListener('pointerup', endPointer);
+    area.addEventListener('pointercancel', endPointer);
 
-    // iOS Safari のピンチ（gesture イベント）でページ自体が拡大されるのを防ぐ
+    // iOS Safari のピンチでページ自体が拡大されるのを防ぐ
     const stopGesture = (e) => e.preventDefault();
-    stage.addEventListener('gesturestart', stopGesture);
-    stage.addEventListener('gesturechange', stopGesture);
+    area.addEventListener('gesturestart', stopGesture);
+    area.addEventListener('gesturechange', stopGesture);
+    area.addEventListener('dblclick', (e) => e.preventDefault());
 
-    stage.addEventListener(
+    area.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        const r = stage.getBoundingClientRect();
+        const r = area.getBoundingClientRect();
         zoomAt(s * Math.exp(-e.deltaY * 0.002), e.clientX - r.left, e.clientY - r.top);
       },
       { passive: false }
     );
 
     slider.addEventListener('input', () => {
-      zoomAt(minS * Math.pow(MAX_ZOOM, Number(slider.value) / 1000));
+      const lo = Math.log(containS);
+      const hi = Math.log(coverS * MAX_ZOOM);
+      zoomAt(Math.exp(lo + (hi - lo) * (Number(slider.value) / 1000)));
     });
 
     body.addEventListener('click', (e) => {
       const z = e.target.closest('[data-z]');
-      if (z) zoomAt(s * (z.dataset.z === '1' ? 1.25 : 0.8));
+      if (z) animateTo(() => zoomAt(s * (z.dataset.z === '1' ? 1.25 : 0.8)));
+      const f = e.target.closest('[data-fit]');
+      if (f) animateTo(() => setCentered(f.dataset.fit === 'cover' ? coverS : containS));
       const a = e.target.closest('[data-aspect]');
       if (a) {
         const c = currentCrop();
         aspectKey = a.dataset.aspect;
         paintAspectButtons();
-        relayout(c, c.zoom);
+        animateTo(() => relayout(c, Math.max(c.zoom, 0)));
       }
-      if (e.target.closest('[data-reset]')) relayout({ cx: 0.5, cy: 0.5 }, 1);
     });
 
     const onResize = () => {
@@ -225,19 +253,32 @@ export function openCropper(o) {
 
     // ---------- 書き出し ----------
     async function render() {
-      const sx = -tx / s;
-      const sy = -ty / s;
-      const sw = W / s;
-      const sh = H / s;
-      const k = Math.min(1, o.maxSize / Math.max(sw, sh));
-      const cw = Math.max(1, Math.round(sw * k));
-      const ch = Math.max(1, Math.round(sh * k));
+      // 出力は「枠」の中身。画像が枠より小さい部分は、ぼかした画像で埋める
+      // 出力の長辺 = 枠が元画像で何pxぶんに当たるか（上限 maxSize）。元画像以上には拡大しない
+      const outLong = Math.min(o.maxSize, Math.max(W, H) / s);
+      const cw = Math.max(1, Math.round(W >= H ? outLong : (outLong * W) / H));
+      const ch = Math.max(1, Math.round((cw * H) / W));
+      const f = cw / W;
       const canvas = document.createElement('canvas');
       canvas.width = cw;
       canvas.height = ch;
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+      const dw = nw * s * f;
+      const dh = nh * s * f;
+      if (dw < cw - 0.5 || dh < ch - 0.5) {
+        // 小さく縮めてから引き伸ばすと、どの環境でもぼかしになる
+        const tiny = document.createElement('canvas');
+        tiny.width = 24;
+        tiny.height = Math.max(1, Math.round(24 * (ch / cw)));
+        const tc = tiny.getContext('2d');
+        const cs = Math.max(tiny.width / nw, tiny.height / nh);
+        tc.drawImage(img, (tiny.width - nw * cs) / 2, (tiny.height - nh * cs) / 2, nw * cs, nh * cs);
+        ctx.drawImage(tiny, 0, 0, cw, ch);
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(0, 0, cw, ch);
+      }
+      ctx.drawImage(img, tx * f, ty * f, dw, dh);
       return new Promise((r) => canvas.toBlob((b) => r(b), 'image/jpeg', 0.88));
     }
 
@@ -266,14 +307,14 @@ export function openCropper(o) {
       img.style.width = nw + 'px';
       img.style.height = nh + 'px';
       paintAspectButtons();
-      // シートの表示が終わってから枠の大きさを決める
       requestAnimationFrame(() => {
         const c = o.crop || { cx: 0.5, cy: 0.5, zoom: 1 };
         relayout(c, c.zoom || 1);
-        stage.classList.add('ready');
+        area.classList.add('ready');
       });
     };
     img.onerror = () => sheet.close();
     img.src = url;
+    $('img', fill).src = url;
   });
 }

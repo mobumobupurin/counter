@@ -7,7 +7,7 @@ const DATA_VERSION = 1;
 export const DEFAULT_SETTINGS = {
   appName: 'カウンター',
   weekStart: 1, // 0=日曜, 1=月曜
-  favCountMode: 'day', // 好きな順モードのカードに出す回数: 'day'=選択日, 'total'=累計
+  favCountMode: 'total', // 好きな順モードのカードに出す回数: 'total'=累計, 'day'=選択日
   sound: true,
   haptics: true,
   theme: 'system', // 'system' | 'light' | 'dark'

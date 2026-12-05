@@ -27,7 +27,7 @@ export function renderSettings(root) {
         <h2 class="section-title">表示</h2>
         <div class="card-panel menu-list">
           <div class="menu-item static"><span>「好きな順」で表示する回数</span>
-            <select name="favCountMode"><option value="day">選択中の日</option><option value="total">累計</option></select></div>
+            <select name="favCountMode"><option value="total">累計</option><option value="day">選択中の日</option></select></div>
           <div class="menu-item static"><span>週の始まり</span>
             <select name="weekStart"><option value="1">月曜日</option><option value="0">日曜日</option></select></div>
           <div class="menu-item static"><span>外観</span>
