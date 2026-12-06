@@ -90,6 +90,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+  /* ページ自体はスクロールさせない（中の画面がスクロールする） */
+  overflow: hidden;
 }
 button {
   font: inherit;

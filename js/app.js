@@ -118,6 +118,27 @@ async function start() {
   document.addEventListener('visibilitychange', () => !document.hidden && checkDate());
   setInterval(checkDate, 60 * 1000);
 
+  // iOS：キーボードや写真の選択から戻ったあと、画面全体がずれたまま戻らないことがあるので元に戻す
+  const resetViewport = () => {
+    const active = document.activeElement;
+    const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && active.type !== 'file';
+    if (typing) return; // 入力中はキーボードの位置合わせを邪魔しない
+    if (window.scrollY || window.scrollX || document.documentElement.scrollTop || document.body.scrollTop) {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  };
+  const resetSoon = () => setTimeout(resetViewport, 80);
+  document.addEventListener('focusout', resetSoon);
+  document.addEventListener('change', resetSoon, true); // ファイル選択の完了など
+  document.addEventListener('visibilitychange', () => !document.hidden && resetSoon());
+  window.visualViewport?.addEventListener('resize', resetSoon);
+  window.addEventListener('scroll', () => {
+    // 本来ページ自体はスクロールしない作りなので、入力中以外にずれたら戻す
+    if (!document.querySelector('input:focus, textarea:focus')) resetSoon();
+  });
+
   // 記録が消されにくいよう永続ストレージを要求
   navigator.storage?.persist?.().catch(() => {});
 

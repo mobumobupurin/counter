@@ -78,9 +78,25 @@ export function renderDetail(root, nav, cid) {
     </div>`);
   root.appendChild(el);
 
+  let heroKey = null;
   async function paintHero() {
     const c = S.counter(cid);
+    // 画像が変わっていなければ作り直さない（作り直すと一瞬高さが0になり、画面がズレるため）
+    const key = `${c.detailImageId}|${c.iconImageId}|${c.name}`;
+    if (key === heroKey) return;
+    heroKey = key;
     const url = (await S.imageURL(c.detailImageId)) || (await S.imageURL(c.iconImageId));
+    if (url) {
+      // 読み込みが終わってから差し替える（途中で高さが変わらないように）
+      const pre = new Image();
+      pre.src = url;
+      try {
+        await pre.decode();
+      } catch {
+        /* 読めなくてもそのまま表示を試みる */
+      }
+      if (heroKey !== key) return;
+    }
     // 切り取った画像をそのまま全部見せる（縦長で収まらないときは左右をぼかした画像で埋める）
     $('.hero', el).innerHTML = url
       ? `<img class="hero-bg" src="${url}" alt="" aria-hidden="true"><img class="hero-img" src="${url}" alt="">`

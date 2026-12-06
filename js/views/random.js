@@ -167,7 +167,7 @@ export function renderRandom(root, nav, startCid) {
     $('.total', s.el).textContent = fmtCount(S.total(c.id));
     const sd = S.selectedDay();
     const n = S.countOn(c.id, sd);
-    $('.cap-today', s.el).textContent = `${sd === todayKey() ? '今日' : fmtYMD(parseDayKey(sd))} ${n}回`;
+    $('.cap-today', s.el).textContent = `累計 ${fmtCount(S.total(c.id))}回`;
     $('.like', s.el).classList.toggle('liked', n > 0);
     $('.minus', s.el).toggleAttribute('data-disabled', n === 0);
   }
