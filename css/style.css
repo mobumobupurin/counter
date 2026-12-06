@@ -343,36 +343,60 @@ textarea {
 .toolbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin: 10px 0 12px;
+  margin: 8px 0 12px;
 }
-.toolbar-right {
-  margin-left: auto;
+.date-group {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
-.toolbar .chip-btn[data-act='tag'] span {
-  max-width: 9em;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.date-btn b {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.date-btn .ic:last-child {
+  opacity: 0.6;
 }
 .today-btn {
   background: var(--accent);
   color: #fff;
 }
+/* ランダム・カレンダー・統計をひとまとまりのボタン群に */
+.icon-group {
+  display: flex;
+  background: var(--panel);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: 3px;
+  flex: none;
+}
+.icon-group button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 17px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  transition: background 0.15s, transform 0.12s;
+}
+.icon-group button:active {
+  background: var(--accent-soft);
+  transform: scale(0.95);
+}
+@media (max-width: 720px) {
+  .icon-group button {
+    padding: 0 11px;
+  }
+  .icon-group button span {
+    display: none;
+  }
+}
 @media (max-width: 520px) {
-  .toolbar {
-    flex-wrap: wrap;
-  }
-  .toolbar-right {
-    width: 100%;
-    margin-left: 0;
-  }
-  .toolbar-right .date-btn {
-    margin-left: auto;
-  }
   .app-title {
     font-size: 28px;
   }
@@ -380,6 +404,88 @@ textarea {
     padding: 0 12px;
     font-size: 14px;
   }
+  .top-actions {
+    gap: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .date-btn .ic:first-child {
+    display: none;
+  }
+}
+/* タグの横スクロール行（複数選択） */
+.tag-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 10px calc(-1 * var(--pad)) 0;
+  padding: 2px var(--pad);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tag-bar::-webkit-scrollbar {
+  display: none;
+}
+.tag-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, transform 0.12s;
+}
+.tag-chip:active {
+  transform: scale(0.95);
+}
+.tag-chip.on {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: none;
+}
+.tag-chip.big {
+  height: 40px;
+  font-size: 15px;
+  padding: 0 16px;
+}
+.tag-mode {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tag-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+.tag-picker .hint {
+  margin: 0;
+}
+.tag-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.small-seg {
+  margin: 0;
+  width: 100%;
 }
 .search {
   display: flex;
@@ -816,8 +922,21 @@ textarea {
   color: rgba(255, 255, 255, 0.9);
 }
 .detail-head {
+  position: relative;
   text-align: center;
-  padding-top: 18px;
+  padding-top: 20px;
+  /* 画像の下端に少し重なるパネル */
+  margin: -26px calc(-1 * var(--pad)) 0;
+  padding-left: var(--pad);
+  padding-right: var(--pad);
+  background: var(--bg);
+  border-radius: 26px 26px 0 0;
+}
+@media (min-width: 981px) {
+  .detail-head {
+    margin-left: 0;
+    margin-right: 0;
+  }
 }
 .detail-name {
   margin: 0;
@@ -1874,8 +1993,8 @@ textarea {
   touch-action: pan-y;
 }
 .viewer-stage img {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   -webkit-user-select: none;
   user-select: none;
@@ -1989,9 +2108,10 @@ textarea {
   pointer-events: none;
 }
 .frame-img {
+  /* 小さい画像も画面に合わせて拡大する */
   position: relative;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   pointer-events: none;
   -webkit-user-select: none;
@@ -2173,6 +2293,13 @@ textarea {
     transform: scale(1.3) rotate(var(--rot)) translateY(-60px);
     opacity: 0;
   }
+}
+.random-page.fill .frame-img {
+  object-fit: cover;
+}
+.rail-label {
+  font-size: 11px;
+  font-weight: 700;
 }
 .ui-hidden .rail,
 .ui-hidden .caption,

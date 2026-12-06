@@ -10,7 +10,8 @@ import { click, haptic } from '../feedback.js';
 
 // 画面を離れても保持する状態
 const keep = {
-  tag: null, // 対象タグ（null = すべて）
+  tags: new Set(), // 対象タグ（複数可、空 = すべて）
+  tagMode: 'any', // any = どれかを含む / all = すべて含む
   last: null, // 最後に見ていた {cid, img}
 };
 const AHEAD = 3; // 先読みしておく枚数
@@ -54,7 +55,7 @@ export function renderRandom(root, nav, startCid) {
 
   // ---------- 対象と抽選 ----------
   function pool() {
-    return S.counters().filter((c) => (!keep.tag || c.tags.includes(keep.tag)) && S.imagesOf(c).length > 0);
+    return S.counters().filter((c) => S.matchTags(c, keep.tags, keep.tagMode) && S.imagesOf(c).length > 0);
   }
   function pickCounter(excludeCid) {
     const list = pool();
@@ -90,6 +91,10 @@ export function renderRandom(root, nav, startCid) {
           <button class="rail-btn minus" data-act="dec" aria-label="カウント−1">
             <span class="minus-face">${icon('minus', 20)}</span>
           </button>
+          <button class="rail-btn fit" data-act="fill" aria-label="画像の表示サイズを切り替え">
+            <span class="minus-face fit-face"></span>
+            <span class="rail-label"></span>
+          </button>
         </aside>
         <div class="caption">
           <button class="cap-name" data-act="detail"></button>
@@ -105,6 +110,7 @@ export function renderRandom(root, nav, startCid) {
     const s = { cid: c.id, img: imgId || pickImage(c), el: node };
     slides.push(s);
     paintSlideInfo(s);
+    paintFill();
     S.imageURL(c.iconImageId).then((u) => {
       $('.avatar', node).innerHTML = u ? `<img src="${u}" alt="">` : `<span class="ph" style="${placeholderStyle(c.name)}">${esc([...c.name][0] || '?')}</span>`;
     });
@@ -205,7 +211,7 @@ export function renderRandom(root, nav, startCid) {
     $('.random-empty', el).hidden = true;
     el.classList.remove('is-empty');
     const fc = first && S.counter(first.cid);
-    const c0 = fc && S.imagesOf(fc).length && (!keep.tag || fc.tags.includes(keep.tag)) ? fc : pickCounter(null);
+    const c0 = fc && S.imagesOf(fc).length && S.matchTags(fc, keep.tags, keep.tagMode) ? fc : pickCounter(null);
     const s0 = addSlide(c0, first && S.imagesOf(c0).includes(first.img) ? first.img : null);
     keep.last = { cid: s0.cid, img: s0.img };
     fillAhead();
@@ -229,7 +235,19 @@ export function renderRandom(root, nav, startCid) {
   }
 
   function paintTag() {
-    $('[data-act="tag"]', el).innerHTML = `${icon('tag', 16)}<span>${esc(keep.tag ?? 'すべて')}</span>${icon('chevD', 14)}`;
+    const list = [...keep.tags];
+    const label = !list.length ? 'すべて' : list.length === 1 ? list[0] : `${list[0]} ほか${list.length - 1}`;
+    $('[data-act="tag"]', el).innerHTML = `${icon('tag', 16)}<span>${esc(label)}</span>${icon('chevD', 14)}`;
+  }
+
+  // 画像の表示サイズ：全体を表示（余白あり）⇔ 画面いっぱい
+  function paintFill() {
+    const fill = !!S.settings().randomFill;
+    el.classList.toggle('fill', fill);
+    for (const b of $$('[data-act="fill"]', el)) {
+      $('.fit-face', b).innerHTML = icon(fill ? 'fitIn' : 'fitFill', 20);
+      $('.rail-label', b).textContent = fill ? '全体' : '拡大';
+    }
   }
 
   function paintEmpty() {
@@ -239,31 +257,53 @@ export function renderRandom(root, nav, startCid) {
     const anyCounter = S.counters().length > 0;
     box.innerHTML = `<div class="empty">
       <div class="empty-icon">${icon('shuffle', 40)}</div>
-      <p class="empty-title">${keep.tag ? 'このタグには画像がありません' : '表示できる画像がありません'}</p>
+      <p class="empty-title">${keep.tags.size ? '選んだタグには画像がありません' : '表示できる画像がありません'}</p>
       <p>${anyCounter ? 'カウンターの詳細画面の「ギャラリー」から<br>画像を追加すると、ここにランダムで出てきます。' : 'まずはホームの＋からカウンターを登録しましょう。'}</p>
-      ${keep.tag ? '<button class="primary-btn" data-act="all">すべてから選ぶ</button>' : ''}
+      ${keep.tags.size ? '<button class="primary-btn" data-act="all">すべてから選ぶ</button>' : ''}
     </div>`;
   }
 
   function openTagPicker() {
     const tags = S.allTags();
-    const body = h(`<div class="option-list">
-      ${[null, ...tags]
-        .map(
-          (t) => `<button class="option ${keep.tag === t ? 'selected' : ''}" data-tag="${t === null ? '' : esc(t)}" data-all="${t === null ? 1 : 0}">
-            <span>${t === null ? 'すべて' : `${icon('tag', 16)} ${esc(t)}`}</span>${keep.tag === t ? icon('check', 18) : ''}
-          </button>`
-        )
-        .join('')}
-    </div>`);
-    const sheet = openSheet({ title: 'ランダムの対象', body });
+    const sel = new Set([...keep.tags].filter((t) => tags.includes(t)));
+    let mode = keep.tagMode;
+    const body = h('<div class="tag-picker"></div>');
+    const paint = () => {
+      body.innerHTML = `
+        <p class="hint">複数選べます。何も選ばなければすべてが対象です。</p>
+        <div class="tag-grid">
+          ${tags.map((t) => `<button class="tag-chip big ${sel.has(t) ? 'on' : ''}" data-t="${esc(t)}">${sel.has(t) ? icon('check', 15) : ''}${esc(t)}</button>`).join('') || '<p class="muted">タグはまだありません</p>'}
+        </div>
+        ${
+          sel.size >= 2
+            ? `<div class="segmented small-seg"><button data-m="any" aria-selected="${mode === 'any'}">どれかを含む</button><button data-m="all" aria-selected="${mode === 'all'}">すべて含む</button></div>`
+            : ''
+        }
+        ${sel.size ? '<button class="text-btn" data-clear>選択をクリア</button>' : ''}`;
+    };
+    paint();
     body.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-tag]');
-      if (!b) return;
-      keep.tag = b.dataset.all === '1' ? null : b.dataset.tag;
-      sheet.close();
-      paintTag();
-      build(null);
+      const t = e.target.closest('[data-t]');
+      if (t) sel.has(t.dataset.t) ? sel.delete(t.dataset.t) : sel.add(t.dataset.t);
+      const m = e.target.closest('[data-m]');
+      if (m) mode = m.dataset.m;
+      if (e.target.closest('[data-clear]')) sel.clear();
+      if (t || m || e.target.closest('[data-clear]')) {
+        haptic();
+        paint();
+      }
+    });
+    openSheet({
+      title: 'ランダムの対象',
+      body,
+      right: '完了',
+      onRight: (sheet) => {
+        keep.tags = sel;
+        keep.tagMode = mode;
+        sheet.close();
+        paintTag();
+        build(null);
+      },
     });
   }
 
@@ -300,7 +340,7 @@ export function renderRandom(root, nav, startCid) {
         openTagPicker();
         break;
       case 'all':
-        keep.tag = null;
+        keep.tags = new Set();
         paintTag();
         build(null);
         break;
@@ -309,6 +349,11 @@ export function renderRandom(root, nav, startCid) {
         break;
       case 'like':
         if (s) like(s);
+        break;
+      case 'fill':
+        haptic();
+        S.setSetting('randomFill', !S.settings().randomFill);
+        paintFill();
         break;
       case 'dec':
         if (!s || S.countOn(s.cid, S.selectedDay()) === 0) return;

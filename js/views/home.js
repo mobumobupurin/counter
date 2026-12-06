@@ -11,7 +11,8 @@ const now = new Date();
 // 画面を離れても保持する表示状態
 const view = {
   mode: 'fav', // fav | total | year | month
-  tag: null,
+  tags: new Set(), // 選択中のタグ（複数可、空 = すべて）
+  tagMode: 'any', // any = どれかを含む / all = すべて含む
   query: '',
   year: now.getFullYear(),
   ym: { year: now.getFullYear(), month: now.getMonth() + 1 },
@@ -37,13 +38,14 @@ export function renderHome(root, nav) {
         </div>
       </header>
       <div class="toolbar">
-        <button class="chip-btn" data-act="tag"></button>
-        <div class="toolbar-right">
-          <button class="chip-btn square" data-act="random" aria-label="ランダム">${icon('shuffle', 20)}</button>
-          <button class="chip-btn square" data-act="calendar" aria-label="全体カレンダー">${icon('calendar', 20)}</button>
-          <button class="chip-btn square" data-act="stats" aria-label="全体統計">${icon('chart', 20)}</button>
-          <button class="chip-btn today-btn" data-act="today" hidden>今日に戻る</button>
+        <div class="date-group">
           <button class="chip-btn date-btn" data-act="date"></button>
+          <button class="chip-btn today-btn" data-act="today" hidden aria-label="今日に戻る">今日に戻る</button>
+        </div>
+        <div class="icon-group" role="group" aria-label="表示">
+          <button data-act="random" aria-label="ランダム">${icon('shuffle', 20)}<span>ランダム</span></button>
+          <button data-act="calendar" aria-label="全体カレンダー">${icon('calendar', 20)}<span>カレンダー</span></button>
+          <button data-act="stats" aria-label="全体統計">${icon('chart', 20)}<span>統計</span></button>
         </div>
       </div>
       <label class="search">
@@ -51,6 +53,7 @@ export function renderHome(root, nav) {
         <input type="search" placeholder="名前で検索" enterkeyhint="search" autocomplete="off">
         <button class="search-clear" data-act="clear" aria-label="検索を消去" hidden>${icon('xCircle', 18)}</button>
       </label>
+      <div class="tag-bar" role="group" aria-label="タグで絞り込み（複数選択可）"></div>
       <div class="segmented" role="tablist">
         ${MODES.map(([k, l]) => `<button role="tab" data-mode="${k}">${l}</button>`).join('')}
       </div>
@@ -85,7 +88,7 @@ export function renderHome(root, nav) {
   }
 
   function matches(c) {
-    if (view.tag && !c.tags.includes(view.tag)) return false;
+    if (!S.matchTags(c, view.tags, view.tagMode)) return false;
     const q = view.query.trim().toLowerCase();
     if (q && !c.name.toLowerCase().includes(q)) return false;
     return true;
@@ -112,12 +115,12 @@ export function renderHome(root, nav) {
     const st = S.settings();
     $('.app-title span', el).textContent = st.appName || 'カウンター';
     fitText($('.app-title span', el), 34, 20);
-    $('[data-act="tag"]', el).innerHTML = `${icon('tag', 18)}<span>${esc(view.tag ?? 'すべて')}</span>${icon('chevD', 15)}`;
-    $('[data-act="tag"]', el).classList.toggle('active', !!view.tag);
+    paintTagBar();
     const sd = S.selectedDay();
     const isToday = sd === todayKey();
     const dateBtn = $('[data-act="date"]', el);
-    dateBtn.innerHTML = `${icon('calendarDay', 18)}<span>${fmtYMD(parseDayKey(sd))}</span>`;
+    const d = parseDayKey(sd);
+    dateBtn.innerHTML = `${icon('calendarDay', 18)}<span>${isToday ? '今日' : '記録日'} <b>${d.getMonth() + 1}/${d.getDate()}</b></span>${icon('chevD', 14)}`;
     dateBtn.classList.toggle('past', !isToday);
     $('[data-act="today"]', el).hidden = isToday;
     $('[data-act="reorder"]', el).hidden = view.mode !== 'fav';
@@ -138,6 +141,22 @@ export function renderHome(root, nav) {
       btn.textContent = '今月に戻る';
       btn.hidden = view.ym.year === n.getFullYear() && view.ym.month === n.getMonth() + 1;
     }
+  }
+
+  /** タグの横スクロール行（タップで複数選択） */
+  function paintTagBar() {
+    const bar = $('.tag-bar', el);
+    const tags = S.allTags();
+    // 消えたタグは選択から外す
+    for (const t of [...view.tags]) if (!tags.includes(t)) view.tags.delete(t);
+    bar.hidden = !tags.length;
+    if (!tags.length) return;
+    bar.innerHTML =
+      `<button class="tag-chip ${view.tags.size ? '' : 'on'}" data-tagall>すべて</button>` +
+      tags.map((t) => `<button class="tag-chip ${view.tags.has(t) ? 'on' : ''}" data-tagname="${esc(t)}" aria-pressed="${view.tags.has(t)}">${view.tags.has(t) ? icon('check', 14) : ''}${esc(t)}</button>`).join('') +
+      (view.tags.size >= 2
+        ? `<button class="tag-mode" data-tagmode title="絞り込み方を切り替え">${view.tagMode === 'all' ? 'すべて含む' : 'どれかを含む'}${icon('swipeSide', 14)}</button>`
+        : '');
   }
 
   function renderGrid(animate = false) {
@@ -235,6 +254,22 @@ export function renderHome(root, nav) {
       nav(`#/detail/${encodeURIComponent(card.dataset.id)}`);
       return;
     }
+    const tagBtn = t.closest('[data-tagname],[data-tagall],[data-tagmode]');
+    if (tagBtn) {
+      if (tagBtn.hasAttribute('data-tagall')) view.tags.clear();
+      else if (tagBtn.hasAttribute('data-tagmode')) view.tagMode = view.tagMode === 'all' ? 'any' : 'all';
+      else {
+        const name = tagBtn.dataset.tagname;
+        if (view.tags.has(name)) view.tags.delete(name);
+        else view.tags.add(name);
+      }
+      haptic();
+      const sl = $('.tag-bar', el).scrollLeft;
+      renderChrome();
+      $('.tag-bar', el).scrollLeft = sl;
+      renderGrid();
+      return;
+    }
     const modeBtn = t.closest('[data-mode]');
     if (modeBtn) {
       view.mode = modeBtn.dataset.mode;
@@ -263,9 +298,6 @@ export function renderHome(root, nav) {
         break;
       case 'random':
         nav('#/random');
-        break;
-      case 'tag':
-        openTagFilter();
         break;
       case 'date':
         openDatePicker();
@@ -312,29 +344,6 @@ export function renderHome(root, nav) {
     $('.search-clear', el).hidden = !view.query;
     renderGrid();
   });
-
-  function openTagFilter() {
-    const tags = S.allTags();
-    const body = h(`<div class="option-list">
-      ${[null, ...tags]
-        .map(
-          (t) => `<button class="option ${view.tag === t ? 'selected' : ''}" data-tag="${t === null ? '' : esc(t)}" data-all="${t === null ? 1 : 0}">
-            <span>${t === null ? 'すべて' : `${icon('tag', 16)} ${esc(t)}`}</span>${view.tag === t ? icon('check', 18) : ''}
-          </button>`
-        )
-        .join('')}
-      ${tags.length ? '' : '<p class="hint">タグはまだありません。カウンターの詳細画面から追加できます。</p>'}
-    </div>`);
-    const sheet = openSheet({ title: 'タグで絞り込み', body });
-    body.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-tag]');
-      if (!b) return;
-      view.tag = b.dataset.all === '1' ? null : b.dataset.tag;
-      sheet.close();
-      renderChrome();
-      renderGrid();
-    });
-  }
 
   function openDatePicker() {
     const body = h(`<div class="date-sheet">

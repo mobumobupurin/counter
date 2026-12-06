@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   sound: true,
   haptics: true,
   theme: 'system', // 'system' | 'light' | 'dark'
+  randomFill: false, // ランダム画面で画像を画面いっぱいに表示するか
 };
 
 const state = {
@@ -127,6 +128,18 @@ export function allTags() {
   const set = new Set();
   for (const c of state.counters) for (const t of c.tags) set.add(t);
   return [...set].sort((a, b) => a.localeCompare(b, 'ja'));
+}
+
+/**
+ * タグ絞り込み（複数選択）
+ * @param {object} c カウンター
+ * @param {Set<string>|string[]} tags 選択中のタグ（空 = すべて）
+ * @param {'any'|'all'} mode any=どれかを含む / all=すべて含む
+ */
+export function matchTags(c, tags, mode = 'any') {
+  const list = [...tags];
+  if (!list.length) return true;
+  return mode === 'all' ? list.every((t) => c.tags.includes(t)) : list.some((t) => c.tags.includes(t));
 }
 
 /** ユーザー指定順（order）での比較 */
