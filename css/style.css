@@ -903,14 +903,31 @@ textarea {
     border-radius: 0 0 var(--radius) var(--radius);
   }
 }
-.hero img {
-  /* トリミングした比率のまま表示（極端に縦長な画像だけ上限で切る） */
+.hero:has(.hero-img) {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  /* 上はステータスバー、下は重なるパネルのぶんだけ余白を取り、画像が隠れないようにする */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: 26px;
+}
+.hero-bg {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(30px) brightness(0.8) saturate(1.1);
+  pointer-events: none;
+}
+.hero-img {
+  /* トリミングした範囲を欠けずに表示（高さが上限を超えるときは縮小して全体を表示） */
+  position: relative;
+  display: block;
   width: 100%;
   height: auto;
-  min-height: 220px;
   max-height: 78vh;
-  object-fit: cover;
-  display: block;
+  object-fit: contain;
 }
 .hero-ph {
   width: 100%;
@@ -2514,6 +2531,13 @@ textarea {
 }
 .cropper .hint {
   margin: 0;
+}
+.crop-note {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 /* ---------- ダイアログ・トースト ---------- */

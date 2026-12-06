@@ -81,8 +81,9 @@ export function renderDetail(root, nav, cid) {
   async function paintHero() {
     const c = S.counter(cid);
     const url = (await S.imageURL(c.detailImageId)) || (await S.imageURL(c.iconImageId));
+    // 切り取った画像をそのまま全部見せる（縦長で収まらないときは左右をぼかした画像で埋める）
     $('.hero', el).innerHTML = url
-      ? `<img src="${url}" alt="">`
+      ? `<img class="hero-bg" src="${url}" alt="" aria-hidden="true"><img class="hero-img" src="${url}" alt="">`
       : `<div class="hero-ph" style="${placeholderStyle(c.name)}"><span>${esc([...c.name][0] || '?')}</span></div>`;
   }
 

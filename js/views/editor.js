@@ -123,6 +123,7 @@ export function openCounterEditor(counter, done) {
       crop: prevCrop,
       maxSize: kind === 'icon' ? ICON_MAX : DETAIL_MAX,
       title: kind === 'icon' ? 'アイコン画像を切り取り' : '詳細画像を切り取り',
+      note: kind === 'icon' ? 'この枠の範囲がホームのカードに表示されます' : 'この枠の範囲が、そのまま詳細画面の上部に表示されます',
     });
     if (!res) return;
     try {

@@ -52,6 +52,7 @@ export function openCropper(o) {
                 .join('')}</div>`
             : ''
         }
+        ${o.note ? `<p class="crop-note">${o.note}</p>` : ''}
         <p class="hint center">ドラッグで位置、ピンチやスライダーで大きさを調整（ダブルタップで枠いっぱいに戻ります）</p>
       </div>`);
 
