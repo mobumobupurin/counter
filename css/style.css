@@ -163,6 +163,8 @@ textarea {
 .screen {
   position: absolute;
   inset: 0;
+  /* 画面ごとに重なり順を閉じる（後ろの画面のボタンが手前に透けて出ないように） */
+  isolation: isolate;
   overflow-y: auto;
   overflow-x: hidden;
   background: var(--bg);
@@ -4042,4 +4044,81 @@ textarea {
   font-size: 12px;
   opacity: 0.6;
   font-weight: 600;
+}
+
+/* ---------- ガチャで当てた画像だけのTikTok ---------- */
+.gacha-links {
+  display: flex;
+  gap: 8px;
+  width: min(100%, 440px);
+}
+.gacha-links .book-entry {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.feed-entry {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 64px;
+  border-radius: 16px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #ff3d8b, #b44dff);
+  box-shadow: 0 0 16px rgba(255, 61, 139, 0.45);
+}
+.feed-wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  margin-top: 12px;
+  border-radius: 16px;
+  color: #fff;
+  font-weight: 800;
+  background: linear-gradient(135deg, #ff3d8b, #b44dff);
+  box-shadow: 0 0 20px rgba(255, 61, 139, 0.4);
+}
+.mode-pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 61, 139, 0.85), rgba(180, 77, 255, 0.85));
+  white-space: nowrap;
+}
+.random-top .nav-spacer {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.cap-rarity {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-bottom: 2px;
+}
+.cap-rarity:empty {
+  display: none;
+}
+@media (max-width: 360px) {
+  .mode-pill {
+    font-size: 0;
+    gap: 0;
+    padding: 0 8px;
+  }
 }

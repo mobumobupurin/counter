@@ -7,13 +7,15 @@ import { h, esc, $, $$, fmtCount, fmtYMD, parseDayKey, todayKey, debounce } from
 import { icon } from '../icons.js';
 import { openSheet, toast, pressAnim, popAnim, placeholderStyle, inkBurst } from '../ui.js';
 import { click, haptic } from '../feedback.js';
+import { tierBadge } from './gachaSetup.js';
 
-// 画面を離れても保持する状態
-const keep = {
+// 画面を離れても保持する状態（通常のランダムと、ガチャで当てた画像だけのモードで別々）
+const makeKeep = () => ({
   tags: new Set(), // 対象タグ（複数可、空 = すべて）
   tagMode: 'any', // any = どれかを含む / all = すべて含む
   last: null, // 最後に見ていた {cid, img}
-};
+});
+const keeps = { free: makeKeep(), owned: makeKeep() };
 const AHEAD = 3; // 先読みしておく枚数
 const MAX_SLIDES = 60; // これを超えたら古いものから捨てる
 
@@ -34,15 +36,23 @@ function markHintSeen() {
   }
 }
 
-export function renderRandom(root, nav, startCid) {
+/**
+ * @param {string} [startCid] 最初に表示するカウンター
+ * @param {{ownedOnly?:boolean}} [opt] ownedOnly = ガチャで当てた画像だけを流す
+ */
+export function renderRandom(root, nav, startCid, opt = {}) {
+  const ownedOnly = !!opt.ownedOnly;
+  const keep = ownedOnly ? keeps.owned : keeps.free;
+  /** このモードで流す画像 */
+  const imagesFor = (c) => (ownedOnly ? S.cardsOf(c).filter(S.isOwned) : S.imagesOf(c));
   root.innerHTML = '';
   const el = h(`
-    <div class="random-page">
+    <div class="random-page ${ownedOnly ? 'owned-mode' : ''}">
       <img class="page-bg" alt="" aria-hidden="true">
       <div class="feed"></div>
       <header class="random-top">
         <button class="back-btn glass-pill" data-act="back">${icon('back', 22)}<span>戻る</span></button>
-        <div class="nav-spacer"></div>
+        <div class="nav-spacer">${ownedOnly ? `<span class="mode-pill">${icon('star', 14)}<span>当てた画像</span></span>` : ''}</div>
         <button class="chip-btn glass" data-act="tag"></button>
       </header>
       <div class="random-empty" hidden></div>
@@ -56,7 +66,7 @@ export function renderRandom(root, nav, startCid) {
 
   // ---------- 対象と抽選 ----------
   function pool() {
-    return S.counters().filter((c) => S.matchTags(c, keep.tags, keep.tagMode) && S.imagesOf(c).length > 0);
+    return S.counters().filter((c) => S.matchTags(c, keep.tags, keep.tagMode) && imagesFor(c).length > 0);
   }
   function pickCounter(excludeCid) {
     const list = pool();
@@ -66,17 +76,17 @@ export function renderRandom(root, nav, startCid) {
     return from[rand(from.length)];
   }
   function pickImage(c) {
-    const imgs = S.imagesOf(c);
+    const imgs = imagesFor(c);
     return imgs[rand(imgs.length)];
   }
   const imgsOfId = (cid) => {
     const c = S.counter(cid);
-    return c ? S.imagesOf(c) : [];
+    return c ? imagesFor(c) : [];
   };
 
   // ---------- スライド ----------
   function slideHTML(c) {
-    const imgs = S.imagesOf(c);
+    const imgs = imagesFor(c);
     return `
       <section class="slide" data-cid="${esc(c.id)}">
         <div class="strip">
@@ -117,7 +127,7 @@ export function renderRandom(root, nav, startCid) {
     });
     // 最初に表示する画像の位置へ横スクロール
     const strip = $('.strip', node);
-    const idx = Math.max(0, S.imagesOf(c).indexOf(s.img));
+    const idx = Math.max(0, imagesFor(c).indexOf(s.img));
     s.ready = loadFrame(node, idx).then(() => {
       strip.scrollLeft = idx * strip.clientWidth;
       paintPage(s);
@@ -165,16 +175,30 @@ export function renderRandom(root, nav, startCid) {
 
   function paintPage(s) {
     if (slides[current] === s) paintPageBg();
+    if (ownedOnly) paintRarity(s);
     const imgs = imgsOfId(s.cid);
     const i = imgs.indexOf(s.img);
     $('.cap-page', s.el).textContent = imgs.length > 1 ? `画像 ${i + 1} / ${imgs.length}` : '';
     $$('.dots i', s.el).forEach((d, j) => d.classList.toggle('on', j === i));
   }
 
+  /** ガチャモード：今の画像のレア度を名前の横に表示 */
+  function paintRarity(s) {
+    const c = S.counter(s.cid);
+    let b = $('.cap-rarity', s.el);
+    if (!b) {
+      b = h('<span class="cap-rarity"></span>');
+      $('.cap-name', s.el).before(b);
+    }
+    const t = S.rarityOf(c, s.img);
+    b.innerHTML = t === 'off' ? '' : tierBadge(t);
+  }
+
   function paintSlideInfo(s) {
     const c = S.counter(s.cid);
     if (!c) return;
     $('.cap-name', s.el).textContent = c.name;
+    if (ownedOnly) paintRarity(s);
     $('.total', s.el).textContent = fmtCount(S.total(c.id));
     const sd = S.selectedDay();
     const n = S.countOn(c.id, sd);
@@ -223,8 +247,8 @@ export function renderRandom(root, nav, startCid) {
     $('.random-empty', el).hidden = true;
     el.classList.remove('is-empty');
     const fc = first && S.counter(first.cid);
-    const c0 = fc && S.imagesOf(fc).length && S.matchTags(fc, keep.tags, keep.tagMode) ? fc : pickCounter(null);
-    const s0 = addSlide(c0, first && S.imagesOf(c0).includes(first.img) ? first.img : null);
+    const c0 = fc && imagesFor(fc).length && S.matchTags(fc, keep.tags, keep.tagMode) ? fc : pickCounter(null);
+    const s0 = addSlide(c0, first && imagesFor(c0).includes(first.img) ? first.img : null);
     keep.last = { cid: s0.cid, img: s0.img };
     paintPageBg();
     fillAhead();
@@ -270,8 +294,23 @@ export function renderRandom(root, nav, startCid) {
     const anyCounter = S.counters().length > 0;
     box.innerHTML = `<div class="empty">
       <div class="empty-icon">${icon('shuffle', 40)}</div>
-      <p class="empty-title">${keep.tags.size ? '選んだタグには画像がありません' : '表示できる画像がありません'}</p>
-      <p>${anyCounter ? 'カウンターの詳細画面の「ギャラリー」から<br>画像を追加すると、ここにランダムで出てきます。' : 'まずはホームの＋からカウンターを登録しましょう。'}</p>
+      <p class="empty-title">${
+        ownedOnly
+          ? keep.tags.size
+            ? '選んだタグでは、まだ当てた画像がありません'
+            : 'まだガチャで当てた画像がありません'
+          : keep.tags.size
+          ? '選んだタグには画像がありません'
+          : '表示できる画像がありません'
+      }</p>
+      <p>${
+        ownedOnly
+          ? 'ガチャを引いて当てた画像だけが、ここに流れてきます。'
+          : anyCounter
+          ? 'カウンターの詳細画面の「ギャラリー」から<br>画像を追加すると、ここにランダムで出てきます。'
+          : 'まずはホームの＋からカウンターを登録しましょう。'
+      }</p>
+      ${ownedOnly ? '<button class="primary-btn" data-act="to-gacha">ガチャを引きにいく</button>' : ''}
       ${keep.tags.size ? '<button class="primary-btn" data-act="all">すべてから選ぶ</button>' : ''}
     </div>`;
   }
@@ -352,6 +391,9 @@ export function renderRandom(root, nav, startCid) {
         break;
       case 'tag':
         openTagPicker();
+        break;
+      case 'to-gacha':
+        history.back();
         break;
       case 'all':
         keep.tags = new Set();
@@ -441,8 +483,11 @@ export function renderRandom(root, nav, startCid) {
       }
     } else if (ev.type === 'selectedDay') {
       slides.forEach(paintSlideInfo);
-    } else if (ev.type === 'counters') {
-      // 画像の追加・削除があったら、今見ているものから作り直す
+    } else if (
+      ev.type === 'counters' ||
+      (ownedOnly && (ev.type === 'gacha' || (ev.type === 'settings' && (ev.key === 'gachaOwned' || ev.key === 'gachaTiers'))))
+    ) {
+      // 画像の追加・削除（ガチャモードでは入手状況の変化）があったら、今見ているものから作り直す
       const cur = slides[current];
       const still = cur && imgsOfId(cur.cid).includes(cur.img);
       const changed = slides.some((s) => !S.counter(s.cid) || $$('.frame', s.el).length !== imgsOfId(s.cid).length);

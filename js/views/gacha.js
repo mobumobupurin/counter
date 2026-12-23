@@ -73,11 +73,14 @@ export function renderGacha(root, nav) {
         <h1 class="gacha-title">GACHA</h1>
         <div class="gacha-orb" aria-hidden="true"><span></span></div>
         <p class="gacha-pool"></p>
-        <button class="book-entry" data-act="book">
-          <span class="be-label">${icon('grid', 18)}コレクション</span>
-          <span class="be-bar"><i></i></span>
-          <span class="be-num"></span>
-        </button>
+        <div class="gacha-links">
+          <button class="book-entry" data-act="book">
+            <span class="be-label">${icon('grid', 18)}コレクション</span>
+            <span class="be-bar"><i></i></span>
+            <span class="be-num"></span>
+          </button>
+          <button class="feed-entry" data-act="feed" aria-label="当てた画像をTikTok風に見る">${icon('swipeUp', 20)}<span>見る</span></button>
+        </div>
         <button class="gacha-rates" data-act="rates"></button>
         <div class="gacha-buttons">
           <button class="gacha-btn" data-act="pull1"><b>1回</b><span>引く</span></button>
@@ -355,6 +358,9 @@ export function renderGacha(root, nav) {
         break;
       case 'book':
         nav('#/gacha-book');
+        break;
+      case 'feed':
+        nav('#/gacha-feed');
         break;
       case 'tag':
         openTagPicker();

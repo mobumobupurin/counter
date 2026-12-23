@@ -19,6 +19,7 @@ export function renderGachaBook(root, nav) {
         <button class="text-btn small" data-act="toggle"></button>
       </header>
       <section class="book-summary"></section>
+      <button class="feed-wide" data-act="feed">${icon('swipeUp', 20)}<span>当てた画像をTikTok風に見る</span>${icon('chevR', 18)}</button>
       <div class="book-list"></div>
       <div class="book-foot"><button class="text-btn danger-text" data-act="reset">コレクションをリセット</button></div>
     </div>`);
@@ -143,6 +144,7 @@ export function renderGachaBook(root, nav) {
   el.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'back') return history.back();
+    if (act === 'feed') return nav('#/gacha-feed');
     if (act === 'toggle') {
       keep.showLocked = !keep.showLocked;
       paintSummary();

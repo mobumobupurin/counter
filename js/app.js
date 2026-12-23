@@ -40,6 +40,7 @@ function mount(hash, animate) {
     else if (name === 'gacha') ctrl = renderGacha(el, go);
     else if (name === 'gacha-setup') ctrl = renderGachaSetup(el, go);
     else if (name === 'gacha-book') ctrl = renderGachaBook(el, go);
+    else if (name === 'gacha-feed') ctrl = renderRandom(el, go, arg, { ownedOnly: true });
     else ctrl = renderHome(el, go);
   } catch (e) {
     console.error(e);
