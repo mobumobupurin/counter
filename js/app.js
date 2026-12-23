@@ -148,6 +148,22 @@ async function start() {
 
 start();
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+const hadController = !!navigator.serviceWorker?.controller;
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // sw.js 自体もHTTPキャッシュを使わずに確認し、更新があれば新しい版に切り替えて読み直す
+  navigator.serviceWorker
+    .register('./sw.js', { updateViaCache: 'none' })
+    .then((reg) => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => !document.hidden && reg.update().catch(() => {}));
+    })
+    .catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // 初回インストール時は読み直さない。更新で切り替わったときだけ、編集中でなければ読み直す
+    if (reloaded || !hadController) return;
+    if (document.querySelector('.sheet-root, .dialog-root, .viewer')) return;
+    reloaded = true;
+    location.reload();
+  });
 }

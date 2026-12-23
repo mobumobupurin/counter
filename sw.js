@@ -1,6 +1,6 @@
 // オフライン対応用 Service Worker
 // アプリ本体を更新したら VERSION を上げる（ユーザーの記録データは IndexedDB にあり、ここでは消えない）
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `counter-${VERSION}`;
 const ASSETS = [
   './',
@@ -32,7 +32,13 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // ブラウザのHTTPキャッシュ（GitHub Pages は最大10分）を使わず、必ず最新版を取りにいく
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -49,7 +55,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' }) // 毎回サーバーに更新を確認する（変わっていなければすぐ返る）
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
