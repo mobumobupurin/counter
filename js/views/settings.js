@@ -30,7 +30,9 @@ export function renderSettings(root) {
             <select name="favCountMode"><option value="total">累計</option><option value="day">選択中の日</option></select></div>
           <div class="menu-item static"><span>週の始まり</span>
             <select name="weekStart"><option value="1">月曜日</option><option value="0">日曜日</option></select></div>
-          <div class="menu-item static"><span>外観</span>
+          <div class="menu-item static"><span>デザイン</span>
+            <select name="skin"><option value="night">ナイト（ピンク×ワイン）</option><option value="standard">スタンダード</option></select></div>
+          <div class="menu-item static theme-row"><span>明るさ（スタンダード）</span>
             <select name="theme"><option value="system">端末の設定に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></div>
         </div>
       </section>
@@ -60,6 +62,9 @@ export function renderSettings(root) {
   $('[name=favCountMode]', el).value = st.favCountMode;
   $('[name=weekStart]', el).value = String(st.weekStart);
   $('[name=theme]', el).value = st.theme;
+  $('[name=skin]', el).value = st.skin;
+  const syncThemeRow = () => ($('.theme-row', el).hidden = S.settings().skin === 'night');
+  syncThemeRow();
   $('[name=sound]', el).checked = st.sound;
   $('[name=haptics]', el).checked = st.haptics;
 
@@ -73,6 +78,7 @@ export function renderSettings(root) {
     if (t.name === 'favCountMode') S.setSetting('favCountMode', t.value);
     if (t.name === 'weekStart') S.setSetting('weekStart', Number(t.value));
     if (t.name === 'theme') S.setSetting('theme', t.value);
+    if (t.name === 'skin') S.setSetting('skin', t.value).then(syncThemeRow);
     if (t.name === 'sound') S.setSetting('sound', t.checked);
     if (t.name === 'haptics') S.setSetting('haptics', t.checked);
   });

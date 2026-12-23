@@ -10,7 +10,8 @@ export const DEFAULT_SETTINGS = {
   favCountMode: 'total', // 好きな順モードのカードに出す回数: 'total'=累計, 'day'=選択日
   sound: true,
   haptics: true,
-  theme: 'system', // 'system' | 'light' | 'dark'
+  theme: 'system', // 'system' | 'light' | 'dark'（スタンダードのときの明るさ）
+  skin: 'night', // 'night' = 大人っぽい（ピンク×ワイン） / 'standard' = 元の青紫
   randomFill: false, // ランダム画面で画像を画面いっぱいに表示するか
 };
 

@@ -87,7 +87,14 @@ export function go(hash) {
 }
 
 function applyTheme() {
-  document.documentElement.dataset.theme = S.settings().theme;
+  const st = S.settings();
+  document.documentElement.dataset.theme = st.theme;
+  document.documentElement.dataset.skin = st.skin;
+  // ステータスバー等の色
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+    if (st.skin === 'night') m.setAttribute('content', '#12070e');
+    else m.setAttribute('content', m.media.includes('dark') ? '#0b0b0e' : '#f2f2f7');
+  }
 }
 
 async function start() {
@@ -100,7 +107,7 @@ async function start() {
   }
   applyTheme();
   S.subscribe((ev) => {
-    if (ev.type === 'settings' && ev.key === 'theme') applyTheme();
+    if (ev.type === 'settings' && (ev.key === 'theme' || ev.key === 'skin')) applyTheme();
   });
   await S.preloadImages();
   unlockAudioOnFirstGesture();

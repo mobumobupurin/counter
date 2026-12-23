@@ -25,7 +25,7 @@ export function cardHTML(c, o = {}) {
             ? `<div class="card-row">
                  <button class="cbtn" data-act="dec" aria-label="${esc(c.name)}を1減らす" ${o.canDec === false ? 'data-disabled="1"' : ''}><span class="cbtn-face">${icon('minus', 16)}</span></button>
                  <span class="cnum">${fmtCount(o.count ?? 0)}</span>
-                 <button class="cbtn" data-act="inc" aria-label="${esc(c.name)}を1増やす"><span class="cbtn-face">${icon('plus', 16)}</span></button>
+                 <button class="cbtn" data-act="inc" aria-label="${esc(c.name)}を1増やす"><span class="cbtn-face">${icon('plus', 16, 'ic-plus')}${icon('heart', 16, 'ic-heart')}</span></button>
                </div>`
             : ''
         }

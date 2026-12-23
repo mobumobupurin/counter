@@ -2655,3 +2655,228 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =========================================================
+   ナイト（大人っぽい・色っぽいデザイン）
+   黒に近いワインの背景、ホットピンク×紫の光
+   ========================================================= */
+.ic-heart {
+  display: none;
+}
+:root[data-skin='night'] {
+  --accent: #ff3d8b;
+  --accent-rgb: 255, 61, 139;
+  --accent2: #b44dff;
+  --accent-soft: rgba(255, 61, 139, 0.16);
+  --accent-soft2: rgba(255, 61, 139, 0.32);
+  --bg: #12070e;
+  --panel: rgba(42, 18, 34, 0.86);
+  --panel2: #2b1525;
+  --text: #fbeaf2;
+  --text2: #c99ab3;
+  --text3: #80596d;
+  --line: rgba(255, 120, 180, 0.14);
+  --pin: #ffb547;
+  --up: #5ee6a8;
+  --down: #ff6b8a;
+  --seg-active: linear-gradient(135deg, #ff3d8b, #b44dff);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 22px rgba(120, 0, 60, 0.28);
+  --glow: 0 0 18px rgba(255, 61, 139, 0.45);
+  color-scheme: dark;
+}
+:root[data-skin='night'] body {
+  background: var(--bg);
+}
+/* 背景にピンクと紫の光をにじませる */
+[data-skin='night'] .screen {
+  background:
+    radial-gradient(60% 45% at 10% 0%, rgba(255, 45, 120, 0.22), transparent 70%),
+    radial-gradient(55% 40% at 100% 18%, rgba(150, 60, 255, 0.2), transparent 70%),
+    radial-gradient(70% 50% at 50% 110%, rgba(255, 60, 140, 0.14), transparent 70%),
+    var(--bg);
+  background-attachment: local, local, local, local;
+}
+[data-skin='night'] .app-title span {
+  background: linear-gradient(100deg, #ff7eb6 0%, #ff3d8b 40%, #c06bff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  filter: drop-shadow(0 0 14px rgba(255, 61, 139, 0.35));
+}
+[data-skin='night'] .icon-btn,
+[data-skin='night'] .pill-btn,
+[data-skin='night'] .search,
+[data-skin='night'] .icon-group,
+[data-skin='night'] .card-panel,
+[data-skin='night'] .quick-count,
+[data-skin='night'] .action,
+[data-skin='night'] .option-list,
+[data-skin='night'] .bd-total,
+[data-skin='night'] .bd-row {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line), var(--shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+[data-skin='night'] .icon-btn.accent,
+[data-skin='night'] .primary-btn,
+[data-skin='night'] .round-btn.accent,
+[data-skin='night'] .dlg-btn.strong,
+[data-skin='night'] .today-btn,
+[data-skin='night'] .tag-chip.on,
+[data-skin='night'] .chip-btn.active,
+[data-skin='night'] .crop-quick .chip-btn.active,
+[data-skin='night'] .crop-aspects .chip-btn.active {
+  background: linear-gradient(135deg, #ff3d8b, #b44dff);
+  color: #fff;
+  box-shadow: var(--glow);
+}
+[data-skin='night'] .segmented {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+[data-skin='night'] .segmented button[aria-selected='true'] {
+  background: var(--seg-active);
+  color: #fff;
+  box-shadow: var(--glow);
+}
+[data-skin='night'] .tag-chip {
+  background: rgba(255, 255, 255, 0.05);
+}
+[data-skin='night'] .chip-btn.past {
+  background: rgba(255, 181, 71, 0.16);
+  color: #ffc46b;
+}
+/* カード：細いピンクの縁と、光る数字 */
+[data-skin='night'] .card {
+  box-shadow: inset 0 0 0 1px rgba(255, 110, 170, 0.22), 0 8px 24px rgba(90, 0, 45, 0.45);
+}
+[data-skin='night'] .card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 140, 190, 0.18);
+  pointer-events: none;
+}
+[data-skin='night'] .card-shade {
+  background: linear-gradient(to bottom, rgba(30, 0, 18, 0) 0%, rgba(40, 0, 24, 0.45) 38%, rgba(28, 0, 18, 0.86) 100%);
+}
+[data-skin='night'] .cnum {
+  text-shadow: 0 0 12px rgba(255, 61, 139, 0.9), 0 0 2px rgba(255, 255, 255, 0.6);
+}
+[data-skin='night'] .cbtn-face {
+  background: rgba(255, 61, 139, 0.22);
+  color: #fff;
+}
+[data-skin='night'] .cbtn[data-act='inc'] .cbtn-face {
+  background: rgba(255, 61, 139, 0.55);
+  box-shadow: 0 0 12px rgba(255, 61, 139, 0.6);
+}
+[data-skin='night'] .ic-heart {
+  display: block;
+}
+[data-skin='night'] .ic-plus {
+  display: none;
+}
+[data-skin='night'] .card-pin {
+  background: linear-gradient(135deg, #ffb547, #ff7a3d);
+}
+[data-skin='night'] .rank:not(.gold):not(.silver):not(.bronze) {
+  background: rgba(255, 61, 139, 0.55);
+}
+/* 詳細・グラフ・カレンダー */
+[data-skin='night'] .detail-head {
+  background: var(--bg);
+}
+[data-skin='night'] .detail-total .big,
+[data-skin='night'] .stats-total-num,
+[data-skin='night'] .sum-val,
+[data-skin='night'] .dg-val.big {
+  background: linear-gradient(120deg, #ffd1e6, #ff3d8b 55%, #c06bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+[data-skin='night'] .action.on {
+  background: linear-gradient(135deg, #ffb547, #ff7a3d);
+  color: #fff;
+}
+[data-skin='night'] .bar {
+  background: rgba(255, 61, 139, 0.35);
+}
+[data-skin='night'] .bar-col.selected .bar {
+  background: linear-gradient(to top, #ff3d8b, #c06bff);
+  box-shadow: var(--glow);
+}
+[data-skin='night'] .cal-cell {
+  background: rgba(255, 255, 255, 0.04);
+}
+[data-skin='night'] .cal-cell.today {
+  box-shadow: inset 0 0 0 2px var(--accent), var(--glow);
+}
+[data-skin='night'] .cal-shade {
+  background: rgba(40, 0, 25, 0.38);
+}
+[data-skin='night'] .cal-num {
+  text-shadow: 0 0 10px rgba(255, 61, 139, 0.95);
+}
+[data-skin='night'] .cal-week .sun,
+[data-skin='night'] .cal-cell.sun .cal-date.plain {
+  color: #ff6b9a;
+}
+[data-skin='night'] .cal-week .sat,
+[data-skin='night'] .cal-cell.sat .cal-date.plain {
+  color: #b48cff;
+}
+/* シート・ダイアログ・入力欄 */
+[data-skin='night'] .sheet {
+  background: #1a0b15;
+  box-shadow: 0 -10px 40px rgba(255, 61, 139, 0.12);
+}
+[data-skin='night'] .dialog {
+  background: #22101c;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+[data-skin='night'] .text-input,
+[data-skin='night'] .date-input {
+  background: rgba(255, 255, 255, 0.05);
+}
+[data-skin='night'] .image-slot,
+[data-skin='night'] .gal-add,
+[data-skin='night'] .add-row {
+  background: rgba(255, 61, 139, 0.06);
+}
+[data-skin='night'] .nav-bar:not(.floating) {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+[data-skin='night'] .switch:checked {
+  background: linear-gradient(135deg, #ff3d8b, #b44dff);
+}
+[data-skin='night'] .toast {
+  background: linear-gradient(135deg, rgba(255, 61, 139, 0.95), rgba(180, 77, 255, 0.95));
+  box-shadow: var(--glow);
+}
+/* ランダム画面 */
+[data-skin='night'] .random-page {
+  background: #0d0409;
+}
+[data-skin='night'] .feed {
+  box-shadow: 0 0 0 1px rgba(255, 110, 170, 0.18), 0 0 70px rgba(255, 61, 139, 0.25);
+}
+[data-skin='night'] .like.liked .heart {
+  color: #ff3d8b;
+  filter: drop-shadow(0 0 10px rgba(255, 61, 139, 0.9));
+}
+[data-skin='night'] .heart-burst {
+  color: #ff3d8b;
+  filter: drop-shadow(0 0 18px rgba(255, 61, 139, 0.9));
+}
+[data-skin='night'] .slide-shade {
+  background: linear-gradient(transparent, rgba(40, 0, 25, 0.75));
+}
+[data-skin='night'] .dots i.on {
+  background: #ff7eb6;
+}
