@@ -38,6 +38,7 @@ export function renderRandom(root, nav, startCid) {
   root.innerHTML = '';
   const el = h(`
     <div class="random-page">
+      <img class="page-bg" alt="" aria-hidden="true">
       <div class="feed"></div>
       <header class="random-top">
         <button class="back-btn glass-pill" data-act="back">${icon('back', 22)}<span>戻る</span></button>
@@ -153,7 +154,17 @@ export function renderRandom(root, nav, startCid) {
     loadAround(s);
   }
 
+  /** 縦長枠の外側（横に広い画面のとき）に、今見ている画像をぼかして表示 */
+  async function paintPageBg() {
+    const s = slides[current];
+    if (!s) return;
+    const url = await S.imageURL(s.img);
+    const bg = $('.page-bg', el);
+    if (url && bg.getAttribute('src') !== url) bg.src = url;
+  }
+
   function paintPage(s) {
+    if (slides[current] === s) paintPageBg();
     const imgs = imgsOfId(s.cid);
     const i = imgs.indexOf(s.img);
     $('.cap-page', s.el).textContent = imgs.length > 1 ? `画像 ${i + 1} / ${imgs.length}` : '';
@@ -196,6 +207,7 @@ export function renderRandom(root, nav, startCid) {
       haptic();
       const s = slides[i];
       keep.last = { cid: s.cid, img: s.img };
+      paintPageBg();
       paintSlideInfo(s);
       loadAround(s);
       fillAhead();
@@ -214,6 +226,7 @@ export function renderRandom(root, nav, startCid) {
     const c0 = fc && S.imagesOf(fc).length && S.matchTags(fc, keep.tags, keep.tagMode) ? fc : pickCounter(null);
     const s0 = addSlide(c0, first && S.imagesOf(c0).includes(first.img) ? first.img : null);
     keep.last = { cid: s0.cid, img: s0.img };
+    paintPageBg();
     fillAhead();
     feed.scrollTop = 0;
     if (!hintSeen()) showHint();

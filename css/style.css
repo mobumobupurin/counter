@@ -2076,9 +2076,31 @@ textarea {
   color: #fff;
   overflow: hidden;
 }
+/* TikTok風：縦長（9:16）の画面。iPad など横に広い画面では中央に縦長の枠を置き、周りは今の画像をぼかして表示 */
+.random-page .page-bg {
+  position: absolute;
+  inset: -60px;
+  width: calc(100% + 120px);
+  height: calc(100% + 120px);
+  object-fit: cover;
+  filter: blur(48px) brightness(0.45) saturate(1.2);
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.random-page .page-bg:not([src]),
+.random-page .page-bg[src=''] {
+  opacity: 0;
+}
 .feed {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: min(100%, calc(100dvh * 9 / 16));
+  background: #000;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
   overflow-y: scroll;
   overflow-x: hidden;
   scroll-snap-type: y mandatory;
@@ -2337,6 +2359,8 @@ textarea {
   top: 0;
   left: 0;
   right: 0;
+  margin: 0 auto;
+  width: min(100%, calc(100dvh * 9 / 16));
   display: flex;
   align-items: center;
   gap: 8px;
