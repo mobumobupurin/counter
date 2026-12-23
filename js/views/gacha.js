@@ -16,6 +16,48 @@ const levelOf = (tierId) => {
   return ids.length - 1 - ids.indexOf(tierId);
 };
 
+/** カード（裏と表）。r = {c, img, tier, isNew?} */
+export function cardHTML(r, extra = '') {
+  return `<div class="g-card t-${esc(r.tier)} ${extra}">
+    <div class="g-card-inner">
+      <div class="g-face g-back"><span>${icon('star', 34)}</span></div>
+      <div class="g-face g-front">
+        <img class="g-bg" alt="" aria-hidden="true"><img class="g-img" alt="">
+        <div class="g-shine"></div>
+        <div class="g-badge">${tierBadge(r.tier)}</div>
+        ${r.isNew ? '<div class="g-new">NEW!</div>' : ''}
+        <div class="g-name">${esc(r.c.name)}</div>
+      </div>
+    </div>
+  </div>`;
+}
+export async function fillCard(node, r) {
+  const url = await S.imageURL(r.img);
+  for (const im of $$('.g-bg, .g-img', node)) im.src = url || '';
+}
+
+/** コンプした瞬間の演出 */
+export function completeBanner(container, completed, allComplete) {
+  if (!completed.length && !allComplete) return;
+  const names = completed.map((c) => `<li>${esc(c.name)}</li>`).join('');
+  const b = h(`<div class="complete-banner">
+    <div class="cb-inner">
+      <p class="cb-title">${allComplete ? 'ALL COMPLETE!' : 'COMPLETE!'}</p>
+      ${allComplete ? '<p class="cb-sub">すべてのカードを集めました！</p>' : ''}
+      ${names ? `<ul class="cb-list">${names}</ul>` : ''}
+      <p class="cb-sub small">タップで閉じる</p>
+    </div>
+  </div>`);
+  container.appendChild(b);
+  fanfare(4);
+  haptic('strong');
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    b.classList.add('hide');
+    setTimeout(() => b.remove(), 250);
+  });
+}
+
 export function renderGacha(root, nav) {
   root.innerHTML = '';
   const el = h(`
@@ -31,6 +73,11 @@ export function renderGacha(root, nav) {
         <h1 class="gacha-title">GACHA</h1>
         <div class="gacha-orb" aria-hidden="true"><span></span></div>
         <p class="gacha-pool"></p>
+        <button class="book-entry" data-act="book">
+          <span class="be-label">${icon('grid', 18)}コレクション</span>
+          <span class="be-bar"><i></i></span>
+          <span class="be-num"></span>
+        </button>
         <button class="gacha-rates" data-act="rates"></button>
         <div class="gacha-buttons">
           <button class="gacha-btn" data-act="pull1"><b>1回</b><span>引く</span></button>
@@ -62,6 +109,11 @@ export function renderGacha(root, nav) {
     }
     const eff = S.effectiveRates(p);
     $('.gacha-pool', el).textContent = `対象 ${p.length}枚`;
+    const comp = S.completionAll(keep.tags, keep.tagMode);
+    const pct = comp.total ? Math.floor((comp.owned / comp.total) * 100) : 0;
+    $('.be-num', el).textContent = `${comp.owned} / ${comp.total}（${pct}%）`;
+    $('.be-bar i', el).style.width = pct + '%';
+    $('.book-entry', el).classList.toggle('complete', comp.complete);
     $('.gacha-rates', el).innerHTML = S.tiers()
       .filter((t) => eff[t.id] > 0)
       .map((t) => `<span>${tierBadge(t.id, t.name, 'mini')}<em>${eff[t.id] < 10 ? eff[t.id].toFixed(1) : Math.round(eff[t.id])}%</em></span>`)
@@ -69,35 +121,22 @@ export function renderGacha(root, nav) {
   }
 
   // ---------- 引く ----------
-  function doPull(n) {
+  async function doPull(n) {
     const p = pool();
     if (!p.length) return;
-    const res = S.pull(n, p);
+    // 同じカードが複数回出ても別々に扱えるよう、1枚ずつコピーする
+    const res = S.pull(n, p).map((r) => ({ ...r }));
     haptic();
     click('tap');
-    if (n === 1) showSingle(res[0], { animate: true });
-    else showTen(res);
+    // 入手済みにして、NEW とコンプを判定
+    const { isNew, completed, allComplete } = await S.markOwned(res);
+    res.forEach((r, i) => (r.isNew = isNew[i]));
+    const done = { completed, allComplete };
+    if (n === 1) showSingle(res[0], { animate: true, done });
+    else showTen(res, done);
   }
 
   // ---------- 1回：演出 → 結果 ----------
-  function cardHTML(r, extra = '') {
-    return `<div class="g-card t-${esc(r.tier)} ${extra}">
-      <div class="g-card-inner">
-        <div class="g-face g-back"><span>${icon('star', 34)}</span></div>
-        <div class="g-face g-front">
-          <img class="g-bg" alt="" aria-hidden="true"><img class="g-img" alt="">
-          <div class="g-shine"></div>
-          <div class="g-badge">${tierBadge(r.tier)}</div>
-          <div class="g-name">${esc(r.c.name)}</div>
-        </div>
-      </div>
-    </div>`;
-  }
-  async function fillCard(node, r) {
-    const url = await S.imageURL(r.img);
-    for (const im of $$('.g-bg, .g-img', node)) im.src = url || '';
-  }
-
   function particles(n, cls = '') {
     let s = '';
     for (let i = 0; i < n; i++) {
@@ -108,7 +147,7 @@ export function renderGacha(root, nav) {
     return `<div class="particles">${s}</div>`;
   }
 
-  function showSingle(r, { animate = false, onTop = false } = {}) {
+  function showSingle(r, { animate = false, onTop = false, done = null } = {}) {
     const lv = levelOf(r.tier);
     const ov = h(`
       <div class="gacha-reveal single t-${esc(r.tier)} lv-${lv} ${animate ? 'charging' : 'revealed'} ${onTop ? 'on-top' : ''}">
@@ -144,6 +183,7 @@ export function renderGacha(root, nav) {
       $('.g-card', ov).classList.remove('face-down');
       fanfare(lv);
       haptic('strong');
+      if (done) setTimeout(() => completeBanner(ov, done.completed, done.allComplete), 900);
     };
     if (animate) {
       // 溜め（レア度が高いほど長く、色が途中で変わる）→ 光る → カードが表に
@@ -192,7 +232,7 @@ export function renderGacha(root, nav) {
   }
 
   // ---------- 10連 ----------
-  function showTen(res) {
+  function showTen(res, done = null) {
     const best = Math.max(...res.map((r) => levelOf(r.tier)));
     const ov = h(`
       <div class="gacha-reveal ten lv-${best}">
@@ -227,6 +267,7 @@ export function renderGacha(root, nav) {
       if (flipped === res.length) {
         ov.classList.add('done');
         fanfare(best);
+        if (done) setTimeout(() => completeBanner(ov, done.completed, done.allComplete), 700);
       }
     };
     const flipAll = () => {
@@ -312,6 +353,9 @@ export function renderGacha(root, nav) {
       case 'setup':
         nav('#/gacha-setup');
         break;
+      case 'book':
+        nav('#/gacha-book');
+        break;
       case 'tag':
         openTagPicker();
         break;
@@ -335,7 +379,7 @@ export function renderGacha(root, nav) {
   });
 
   const unsub = S.subscribe((ev) => {
-    if (ev.type === 'counters' || ev.type === 'gacha' || (ev.type === 'settings' && ev.key === 'gachaTiers')) paint();
+    if (ev.type === 'counters' || ev.type === 'gacha' || (ev.type === 'settings' && (ev.key === 'gachaTiers' || ev.key === 'gachaOwned'))) paint();
   });
   paint();
   return {

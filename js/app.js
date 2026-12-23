@@ -12,6 +12,7 @@ import { renderSettings } from './views/settings.js';
 import { renderRandom } from './views/random.js';
 import { renderGacha } from './views/gacha.js';
 import { renderGachaSetup } from './views/gachaSetup.js';
+import { renderGachaBook } from './views/gachaBook.js';
 
 const app = document.getElementById('app');
 
@@ -38,6 +39,7 @@ function mount(hash, animate) {
     else if (name === 'random') ctrl = renderRandom(el, go, arg);
     else if (name === 'gacha') ctrl = renderGacha(el, go);
     else if (name === 'gacha-setup') ctrl = renderGachaSetup(el, go);
+    else if (name === 'gacha-book') ctrl = renderGachaBook(el, go);
     else ctrl = renderHome(el, go);
   } catch (e) {
     console.error(e);

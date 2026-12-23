@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   skin: 'night', // 'night' = 大人っぽい（ピンク×ワイン） / 'standard' = 元の青紫
   randomFill: false, // ランダム画面で画像を画面いっぱいに表示するか
   // ガチャのレア度（上ほどレア）。id は固定、name と rate（%）はユーザーが変更できる
+  gachaOwned: {}, // ガチャで入手したカード（画像ID → 入手回数）
   gachaTiers: [
     { id: 'LR', name: 'LR', rate: 1 },
     { id: 'UR', name: 'UR', rate: 3 },
@@ -121,6 +122,7 @@ export async function load() {
   const s = { ...DEFAULT_SETTINGS };
   for (const row of settings) if (row.key in DEFAULT_SETTINGS) s[row.key] = row.value;
   s.gachaTiers = normalizeTiers(s.gachaTiers);
+  s.gachaOwned = s.gachaOwned && typeof s.gachaOwned === 'object' && !Array.isArray(s.gachaOwned) ? { ...s.gachaOwned } : {};
   state.settings = s;
 }
 
@@ -635,6 +637,64 @@ export function effectiveRates(pool) {
   // 確率が全部0のときは、画像があるレア度を均等に
   if (sum === 0 && has.size) for (const t of tiers()) if (has.has(t.id)) out[t.id] = 100 / has.size;
   return out;
+}
+
+// ---------- コレクション ----------
+/** そのカウンターのカード（アイコン＋ギャラリーなど。ガチャから除外した画像は含まない） */
+export function cardsOf(c) {
+  return imagesOf(c).filter((img) => rarityOf(c, img) !== 'off');
+}
+export const ownedCount = (img) => state.settings.gachaOwned[img] || 0;
+export const isOwned = (img) => ownedCount(img) > 0;
+
+/** カウンターの集め具合 */
+export function completionOf(c) {
+  const cards = cardsOf(c);
+  const owned = cards.filter(isOwned).length;
+  return { owned, total: cards.length, complete: cards.length > 0 && owned === cards.length };
+}
+
+/** 全体の集め具合（タグで絞り込み可） */
+export function completionAll(tagSet = new Set(), tagMode = 'any') {
+  let owned = 0;
+  let total = 0;
+  let completeCounters = 0;
+  let counters = 0;
+  for (const c of state.counters) {
+    if (!matchTags(c, tagSet, tagMode)) continue;
+    const r = completionOf(c);
+    if (!r.total) continue;
+    counters++;
+    owned += r.owned;
+    total += r.total;
+    if (r.complete) completeCounters++;
+  }
+  return { owned, total, counters, completeCounters, complete: total > 0 && owned === total };
+}
+
+/**
+ * 引いた結果を入手済みにする
+ * @returns {{isNew:boolean[], completed:object[], allComplete:boolean}} NEW判定と、今回コンプしたカウンター
+ */
+export async function markOwned(results) {
+  const before = new Map(state.counters.map((c) => [c.id, completionOf(c).complete]));
+  const allBefore = completionAll().complete;
+  const owned = { ...state.settings.gachaOwned };
+  const isNew = results.map((r) => {
+    const n = owned[r.img] || 0;
+    owned[r.img] = n + 1;
+    return n === 0;
+  });
+  // 同じ10連の中で同じカードが2回出たら、2枚目は NEW にしない（上で数えているので自然にそうなる）
+  await setSetting('gachaOwned', owned);
+  const completed = [...new Set(results.map((r) => r.c.id))]
+    .map((id) => state.byId.get(id))
+    .filter((c) => c && !before.get(c.id) && completionOf(c).complete);
+  return { isNew, completed, allComplete: !allBefore && completionAll().complete };
+}
+
+export async function resetCollection() {
+  await setSetting('gachaOwned', {});
 }
 
 /** n 回引く */
