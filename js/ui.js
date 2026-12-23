@@ -159,7 +159,7 @@ export function inkBurst(target) {
     return node;
   };
   const random = (min, max) => min + Math.random() * (max - min);
-  const colors = ['#ff348a', '#b44dff', '#ff80b8'];
+  const colors = ['#ffffff', '#fff9ed', '#f5f3ef'];
   const anchors = [[30, 35], [70, 25], [55, 64]];
   for (let i = anchors.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -181,36 +181,36 @@ export function inkBurst(target) {
     const svg = make('svg', { viewBox: '-60 -60 120 120', class: 'ink-splat', focusable: 'false' });
     svg.style.setProperty('--ink-x', random(anchors[i][0] - 10, anchors[i][0] + 10) + '%');
     svg.style.setProperty('--ink-y', random(anchors[i][1] - 10, anchors[i][1] + 10) + '%');
-    svg.style.setProperty('--ink-size', random(55, 86) + '%');
+    svg.style.setProperty('--ink-size', random(105, 135) + '%');
     svg.style.setProperty('--ink-rot', random(0, 360) + 'deg');
     svg.style.setProperty('--ink-delay', i * 130 + 'ms');
     svg.style.color = colors[(i + colorOffset) % colors.length];
 
-    // 不均一な太さ・長さのインクの筋。先端を曲線で丸める。
-    const arms = Math.floor(random(8, 13));
+    // たっぷりした液体の丸い塊。幅広い膨らみと浅いくぼみをつなぐ。
+    const arms = Math.floor(random(6, 9));
     const points = [];
     const polar = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
     const step = Math.PI * 2 / arms;
     for (let j = 0; j < arms; j++) {
-      const a = j * step + random(-.12, .12);
-      const r = random(25, 48);
-      const tip = a + random(-.16, .16);
-      const w = random(.035, .11);
-      points.push(polar(a - step * .42, random(13, 19)),
-        polar(tip - w, r * .84), polar(tip, r),
-        polar(tip + w, r * .87), polar(a + step * .37, random(13, 21)));
+      const a = j * step + random(-.08, .08);
+      const r = random(38, 51);
+      const valley = random(26, 32);
+      const w = step * random(.18, .28);
+      points.push(polar(a - step * .47, valley),
+        polar(a - w, r * .95), polar(a, r),
+        polar(a + w, r * .95));
     }
     const midpoint = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const xy = p => p.map(n => n.toFixed(2)).join(' ');
     let d = 'M ' + xy(midpoint(points[points.length - 1], points[0]));
     points.forEach((p, j) => { d += ' Q ' + xy(p) + ' ' + xy(midpoint(p, points[(j + 1) % points.length])); });
     svg.appendChild(make('path', { d: d + ' Z', fill: 'currentColor' }));
-    for (let j = 0; j < 9; j++) {
+    for (let j = 0; j < 6; j++) {
       const a = random(0, Math.PI * 2);
-      const [x, y] = polar(a, random(36, 54));
+      const [x, y] = polar(a, random(47, 55));
       svg.appendChild(make('ellipse', {
-        cx: x.toFixed(2), cy: y.toFixed(2), rx: random(1.1, 3.0).toFixed(2),
-        ry: random(2.0, 5.2).toFixed(2), fill: 'currentColor',
+        cx: x.toFixed(2), cy: y.toFixed(2), rx: random(2.2, 4.3).toFixed(2),
+        ry: random(2.6, 4.8).toFixed(2), fill: 'currentColor',
         transform: 'rotate(' + (a * 180 / Math.PI + 90) + ' ' + x + ' ' + y + ')'
       }));
     }

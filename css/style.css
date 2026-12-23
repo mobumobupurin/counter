@@ -2904,7 +2904,7 @@ textarea {
   animation: ink-splat 1450ms var(--ink-delay) both;
 }
 .slide > .ink-layer .ink-splat {
-  max-width: min(56%, 300px);
+  max-width: min(95%, 480px);
 }
 @keyframes ink-splat {
   0% {
