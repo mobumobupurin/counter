@@ -5,7 +5,7 @@
 import * as S from '../store.js';
 import { h, esc, $, $$, fmtCount, fmtYMD, parseDayKey, todayKey, debounce } from '../util.js';
 import { icon } from '../icons.js';
-import { openSheet, toast, pressAnim, popAnim, placeholderStyle } from '../ui.js';
+import { openSheet, toast, pressAnim, popAnim, placeholderStyle, inkBurst } from '../ui.js';
 import { click, haptic } from '../feedback.js';
 
 // 画面を離れても保持する状態
@@ -326,7 +326,8 @@ export function renderRandom(root, nav, startCid) {
     haptic();
     S.increment(s.cid).catch(() => toast('保存に失敗しました'));
     pressAnim($('.heart', s.el));
-    if (x !== undefined) burst(s.el, x, y);
+    if (S.settings().skin === 'night') inkBurst(s.el);
+    else if (x !== undefined) burst(s.el, x, y);
   }
 
   /** ダブルタップした場所にハートを出す */

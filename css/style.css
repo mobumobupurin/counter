@@ -2880,3 +2880,51 @@ textarea {
 [data-skin='night'] .dots i.on {
   background: #ff7eb6;
 }
+
+
+/* ナイト：画像上の3連インク。ボタンの操作を遮らない */
+.ink-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ink-splat {
+  position: absolute;
+  display: block;
+  left: var(--ink-x);
+  top: var(--ink-y);
+  width: var(--ink-size);
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--ink-rot));
+  animation: ink-splat 1450ms var(--ink-delay) both;
+}
+.slide > .ink-layer .ink-splat {
+  max-width: min(56%, 300px);
+}
+@keyframes ink-splat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--ink-rot)) scale(.12);
+  }
+  6% {
+    opacity: .95;
+    transform: translate(-50%, -50%) rotate(var(--ink-rot)) scale(1.09);
+  }
+  13%, 58% {
+    opacity: .91;
+    transform: translate(-50%, -50%) rotate(var(--ink-rot)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--ink-rot)) scale(1);
+  }
+}
+:root:not([data-skin='night']) .ink-layer { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ink-layer { display: none; }
+}

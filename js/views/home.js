@@ -2,7 +2,7 @@
 import * as S from '../store.js';
 import { h, esc, $, $$, fmtYear, fmtYM, fmtCount, fmtYMD, parseDayKey, todayKey, addMonths, fitText, debounce } from '../util.js';
 import { icon } from '../icons.js';
-import { openSheet, pressAnim, popAnim, toast } from '../ui.js';
+import { openSheet, pressAnim, popAnim, toast, inkBurst } from '../ui.js';
 import { click, haptic } from '../feedback.js';
 import { cardHTML } from './card.js';
 import { openCounterEditor } from './editor.js';
@@ -221,6 +221,10 @@ export function renderHome(root, nav) {
   const resort = debounce(() => {
     if (view.mode !== 'fav') renderGrid(true);
   }, 650);
+  // ナイトでは3連インクが消えてからランキングを並び替える。
+  const resortNight = debounce(() => {
+    if (view.mode !== 'fav') renderGrid(true);
+  }, 1800);
 
   // ---------- 操作 ----------
   el.addEventListener('click', async (e) => {
@@ -233,6 +237,7 @@ export function renderHome(root, nav) {
       if (cbtn.dataset.act === 'inc') {
         click('up');
         haptic();
+        inkBurst(cbtn.closest('.card'));
         S.increment(cid).catch(() => toast('保存に失敗しました'));
       } else {
         if (S.countOn(cid, S.selectedDay()) <= 0) {
@@ -371,7 +376,10 @@ export function renderHome(root, nav) {
   const unsub = S.subscribe((ev) => {
     if (ev.type === 'count') {
       updateCard(ev.cid);
-      if (view.mode !== 'fav') resort();
+      if (view.mode !== 'fav') {
+        if (S.settings().skin === 'night') resortNight();
+        else resort();
+      }
     } else if (ev.type === 'selectedDay') {
       renderChrome();
       renderGrid();

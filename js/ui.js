@@ -145,3 +145,79 @@ export function placeholderStyle(name) {
   const hue = hsh % 360;
   return `background:linear-gradient(135deg,hsl(${hue} 70% 62%),hsl(${(hue + 40) % 360} 70% 45%));`;
 }
+
+
+/** ナイト限定：画像面に3発のインクを時間差で付着させる（記録・操作には触れない） */
+export function inkBurst(target) {
+  if (!target || document.documentElement.dataset.skin !== 'night' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const make = (tag, attrs) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+    return node;
+  };
+  const random = (min, max) => min + Math.random() * (max - min);
+  const colors = ['#ff348a', '#b44dff', '#ff80b8'];
+  const anchors = [[30, 35], [70, 25], [55, 64]];
+  for (let i = anchors.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [anchors[i], anchors[j]] = [anchors[j], anchors[i]];
+  }
+  const colorOffset = Math.floor(Math.random() * colors.length);
+  let layer = target.querySelector(':scope > .ink-layer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.className = 'ink-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    // 画像の上、カウンターの数字や操作ボタンの下に描く。
+    const afterImage = target.querySelector(':scope > .card-img, :scope > .strip');
+    target.insertBefore(layer, afterImage ? afterImage.nextSibling : target.firstChild);
+  }
+  for (let i = 0; i < 3; i++) {
+    // 連打しても描画要素が際限なく増えないようにする。
+    while (layer.childElementCount >= 30) layer.firstElementChild.remove();
+    const svg = make('svg', { viewBox: '-60 -60 120 120', class: 'ink-splat', focusable: 'false' });
+    svg.style.setProperty('--ink-x', random(anchors[i][0] - 10, anchors[i][0] + 10) + '%');
+    svg.style.setProperty('--ink-y', random(anchors[i][1] - 10, anchors[i][1] + 10) + '%');
+    svg.style.setProperty('--ink-size', random(55, 86) + '%');
+    svg.style.setProperty('--ink-rot', random(0, 360) + 'deg');
+    svg.style.setProperty('--ink-delay', i * 130 + 'ms');
+    svg.style.color = colors[(i + colorOffset) % colors.length];
+
+    // 不均一な太さ・長さのインクの筋。先端を曲線で丸める。
+    const arms = Math.floor(random(8, 13));
+    const points = [];
+    const polar = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+    const step = Math.PI * 2 / arms;
+    for (let j = 0; j < arms; j++) {
+      const a = j * step + random(-.12, .12);
+      const r = random(25, 48);
+      const tip = a + random(-.16, .16);
+      const w = random(.035, .11);
+      points.push(polar(a - step * .42, random(13, 19)),
+        polar(tip - w, r * .84), polar(tip, r),
+        polar(tip + w, r * .87), polar(a + step * .37, random(13, 21)));
+    }
+    const midpoint = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const xy = p => p.map(n => n.toFixed(2)).join(' ');
+    let d = 'M ' + xy(midpoint(points[points.length - 1], points[0]));
+    points.forEach((p, j) => { d += ' Q ' + xy(p) + ' ' + xy(midpoint(p, points[(j + 1) % points.length])); });
+    svg.appendChild(make('path', { d: d + ' Z', fill: 'currentColor' }));
+    for (let j = 0; j < 9; j++) {
+      const a = random(0, Math.PI * 2);
+      const [x, y] = polar(a, random(36, 54));
+      svg.appendChild(make('ellipse', {
+        cx: x.toFixed(2), cy: y.toFixed(2), rx: random(1.1, 3.0).toFixed(2),
+        ry: random(2.0, 5.2).toFixed(2), fill: 'currentColor',
+        transform: 'rotate(' + (a * 180 / Math.PI + 90) + ' ' + x + ' ' + y + ')'
+      }));
+    }
+    layer.appendChild(svg);
+    setTimeout(() => {
+      svg.remove();
+      if (!layer.childElementCount) layer.remove();
+    }, 1480 + i * 130);
+  }
+}
