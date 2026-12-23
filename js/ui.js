@@ -186,31 +186,50 @@ export function inkBurst(target) {
     svg.style.setProperty('--ink-delay', i * 130 + 'ms');
     svg.style.color = colors[(i + colorOffset) % colors.length];
 
-    // たっぷりした液体の丸い塊。幅広い膨らみと浅いくぼみをつなぐ。
-    const arms = Math.floor(random(6, 9));
-    const points = [];
-    const polar = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+    // 中心の液だまりから、曲がった筋と丸い滴が不規則に伸びる飛沫。
+    // 同じ長さの放射線ではなく、長い筋・短い飛沫・小さな滴を混ぜる。
+    const arms = Math.floor(random(8, 11));
     const step = Math.PI * 2 / arms;
-    for (let j = 0; j < arms; j++) {
-      const a = j * step + random(-.08, .08);
-      const r = random(38, 51);
-      const valley = random(26, 32);
-      const w = step * random(.18, .28);
-      points.push(polar(a - step * .47, valley),
-        polar(a - w, r * .95), polar(a, r),
-        polar(a + w, r * .95));
-    }
-    const midpoint = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const polar = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
     const xy = p => p.map(n => n.toFixed(2)).join(' ');
-    let d = 'M ' + xy(midpoint(points[points.length - 1], points[0]));
-    points.forEach((p, j) => { d += ' Q ' + xy(p) + ' ' + xy(midpoint(p, points[(j + 1) % points.length])); });
+    const longStart = Math.floor(random(0, arms));
+    const strokes = Array.from({ length: arms }, (_, j) => {
+      const a = j * step + random(-.13, .13);
+      const r = random(18, 24);
+      const root = random(4.5, 7.8);
+      const long = j === longStart || j === (longStart + 3) % arms;
+      const l = long ? random(49, 54) : random(28, 45);
+      const bend = random(-7, 7);
+      const neck = random(1.3, 3.2);
+      const tip = random(2.6, 5.4);
+      // ローカル座標：x が外へ伸びる方向、y が曲がる方向。
+      const p = (x, y) => [Math.cos(a) * x - Math.sin(a) * y,
+        Math.sin(a) * x + Math.cos(a) * y];
+      return {
+        a, start: p(r, -root), end: p(r, root),
+        out: [p(r + 6, -root * .45), p(l - 13, bend - neck), p(l - 5, bend - tip)],
+        cap: [p(l + 3, bend - tip), p(l + 4, bend + tip), p(l - 5, bend + tip)],
+        back: [p(l - 13, bend + neck), p(r + 5, root * .55), p(r, root)]
+      };
+    });
+    let d = 'M ' + xy(strokes[0].start);
+    strokes.forEach((s, j) => {
+      for (const curve of [s.out, s.cap, s.back]) d += ' C ' + curve.map(xy).join(' ');
+      const next = strokes[(j + 1) % strokes.length];
+      const na = j === strokes.length - 1 ? next.a + 2 * Math.PI : next.a;
+      const valley = polar((s.a + na) / 2, random(17, 22));
+      d += ' Q ' + xy(valley) + ' ' + xy(next.start);
+    });
     svg.appendChild(make('path', { d: d + ' Z', fill: 'currentColor' }));
-    for (let j = 0; j < 6; j++) {
+
+    // 周辺にも、飛んだ方向を感じさせる丸い滴とごく小さな点を添える。
+    for (let j = 0; j < 10; j++) {
       const a = random(0, Math.PI * 2);
-      const [x, y] = polar(a, random(47, 55));
+      const [x, y] = polar(a, random(31, 54));
+      const small = j >= 6;
       svg.appendChild(make('ellipse', {
-        cx: x.toFixed(2), cy: y.toFixed(2), rx: random(2.2, 4.3).toFixed(2),
-        ry: random(2.6, 4.8).toFixed(2), fill: 'currentColor',
+        cx: x.toFixed(2), cy: y.toFixed(2), rx: random(small ? .55 : 1.6, small ? 1.2 : 3.5).toFixed(2),
+        ry: random(small ? .7 : 2.1, small ? 1.6 : 5.5).toFixed(2), fill: 'currentColor',
         transform: 'rotate(' + (a * 180 / Math.PI + 90) + ' ' + x + ' ' + y + ')'
       }));
     }
