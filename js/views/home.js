@@ -44,6 +44,7 @@ export function renderHome(root, nav) {
         </div>
         <div class="icon-group" role="group" aria-label="表示">
           <button data-act="random" aria-label="ランダム">${icon('shuffle', 20)}<span>ランダム</span></button>
+          <button data-act="gacha" aria-label="ガチャ">${icon('star', 20)}<span>ガチャ</span></button>
           <button data-act="calendar" aria-label="全体カレンダー">${icon('calendar', 20)}<span>カレンダー</span></button>
           <button data-act="stats" aria-label="全体統計">${icon('chart', 20)}<span>統計</span></button>
         </div>
@@ -303,6 +304,9 @@ export function renderHome(root, nav) {
         break;
       case 'random':
         nav('#/random');
+        break;
+      case 'gacha':
+        nav('#/gacha');
         break;
       case 'date':
         openDatePicker();

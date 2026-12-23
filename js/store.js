@@ -13,6 +13,14 @@ export const DEFAULT_SETTINGS = {
   theme: 'system', // 'system' | 'light' | 'dark'（スタンダードのときの明るさ）
   skin: 'night', // 'night' = 大人っぽい（ピンク×ワイン） / 'standard' = 元の青紫
   randomFill: false, // ランダム画面で画像を画面いっぱいに表示するか
+  // ガチャのレア度（上ほどレア）。id は固定、name と rate（%）はユーザーが変更できる
+  gachaTiers: [
+    { id: 'LR', name: 'LR', rate: 1 },
+    { id: 'UR', name: 'UR', rate: 3 },
+    { id: 'SSR', name: 'SSR', rate: 10 },
+    { id: 'SR', name: 'SR', rate: 26 },
+    { id: 'R', name: 'R', rate: 60 },
+  ],
 };
 
 const state = {
@@ -65,6 +73,8 @@ function normalizeCounter(c, i) {
     pinned: !!c.pinned,
     // ギャラリー（ランダム表示用の関連画像）。古いデータには無いので空配列で補う
     gallery: Array.isArray(c.gallery) ? c.gallery.filter((x) => typeof x === 'string') : [],
+    // ガチャのレア度（画像ID → ティアID / 'off' = ガチャに出さない）。未設定は一番下のティア
+    rarity: c.rarity && typeof c.rarity === 'object' ? { ...c.rarity } : {},
     v: DATA_VERSION,
   };
 }
@@ -110,6 +120,7 @@ export async function load() {
   }
   const s = { ...DEFAULT_SETTINGS };
   for (const row of settings) if (row.key in DEFAULT_SETTINGS) s[row.key] = row.value;
+  s.gachaTiers = normalizeTiers(s.gachaTiers);
   state.settings = s;
 }
 
@@ -531,6 +542,7 @@ export async function removeGalleryImage(cid, imgId) {
   const c = state.byId.get(cid);
   if (!c) return;
   c.gallery = c.gallery.filter((x) => x !== imgId);
+  delete c.rarity[imgId];
   await db.put('counters', c);
   await deleteImage(imgId);
   emit({ type: 'counters', cid });
@@ -562,6 +574,92 @@ export function imagesOf(c) {
   const ids = [...c.gallery];
   for (const x of [c.detailImageId, c.iconImageId]) if (x && !ids.includes(x)) ids.push(x);
   return ids;
+}
+
+// ---------- ガチャ ----------
+function normalizeTiers(t) {
+  const def = DEFAULT_SETTINGS.gachaTiers;
+  const arr = Array.isArray(t) ? t : [];
+  return def.map((d) => {
+    const u = arr.find((x) => x && x.id === d.id) || {};
+    const rate = Number(u.rate);
+    return { id: d.id, name: typeof u.name === 'string' && u.name.trim() ? u.name.trim().slice(0, 12) : d.name, rate: Number.isFinite(rate) && rate >= 0 ? rate : d.rate };
+  });
+}
+export const tiers = () => state.settings.gachaTiers;
+export const lowestTierId = () => tiers()[tiers().length - 1].id;
+export const tierName = (id) => tiers().find((t) => t.id === id)?.name ?? id;
+
+/** 画像のレア度（'off' = 出さない） */
+export function rarityOf(c, imgId) {
+  const r = c.rarity[imgId];
+  if (r === 'off') return 'off';
+  return tiers().some((t) => t.id === r) ? r : lowestTierId();
+}
+
+export async function setRarity(cid, imgIds, tierId) {
+  const c = state.byId.get(cid);
+  if (!c) return;
+  for (const id of [].concat(imgIds)) {
+    if (tierId === lowestTierId()) delete c.rarity[id];
+    else c.rarity[id] = tierId;
+  }
+  await db.put('counters', c);
+  emit({ type: 'gacha', cid });
+}
+
+export async function setTiers(list) {
+  await setSetting('gachaTiers', normalizeTiers(list));
+}
+
+/** ガチャの対象（タグで絞り込み可）。{c, img, tier} の配列 */
+export function gachaPool(tagSet = new Set(), tagMode = 'any') {
+  const out = [];
+  for (const c of state.counters) {
+    if (!matchTags(c, tagSet, tagMode)) continue;
+    for (const img of imagesOf(c)) {
+      const tier = rarityOf(c, img);
+      if (tier !== 'off') out.push({ c, img, tier });
+    }
+  }
+  return out;
+}
+
+/** 実際の排出率（画像が1枚もないレア度は除いて、残りの確率を合計100%に合わせる） */
+export function effectiveRates(pool) {
+  const has = new Set(pool.map((p) => p.tier));
+  const active = tiers().filter((t) => has.has(t.id) && t.rate > 0);
+  const sum = active.reduce((a, t) => a + t.rate, 0);
+  const out = {};
+  for (const t of tiers()) out[t.id] = sum > 0 && active.includes(t) ? (t.rate / sum) * 100 : 0;
+  // 確率が全部0のときは、画像があるレア度を均等に
+  if (sum === 0 && has.size) for (const t of tiers()) if (has.has(t.id)) out[t.id] = 100 / has.size;
+  return out;
+}
+
+/** n 回引く */
+export function pull(n, pool) {
+  if (!pool.length) return [];
+  const rates = effectiveRates(pool);
+  const byTier = new Map();
+  for (const p of pool) {
+    if (!byTier.has(p.tier)) byTier.set(p.tier, []);
+    byTier.get(p.tier).push(p);
+  }
+  const res = [];
+  for (let i = 0; i < n; i++) {
+    let r = Math.random() * 100;
+    let tierId = null;
+    for (const t of tiers()) {
+      if (!rates[t.id]) continue;
+      tierId = t.id;
+      if (r < rates[t.id]) break;
+      r -= rates[t.id];
+    }
+    const list = byTier.get(tierId);
+    res.push(list[Math.floor(Math.random() * list.length)]);
+  }
+  return res;
 }
 
 // ---------- バックアップ ----------

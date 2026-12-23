@@ -20,6 +20,8 @@ const ASSETS = [
   './js/views/cropper.js',
   './js/views/viewer.js',
   './js/views/random.js',
+  './js/views/gacha.js',
+  './js/views/gachaSetup.js',
   './js/views/reorder.js',
   './js/views/detail.js',
   './js/views/calendar.js',

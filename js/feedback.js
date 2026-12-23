@@ -58,6 +58,30 @@ export function click(kind = 'up') {
   src.start(t);
 }
 
+/** ガチャの当たり音。level が高いほど音が多く、高くなる（0〜4） */
+export function fanfare(level = 0) {
+  if (!settings().sound) return;
+  const ac = audio();
+  if (!ac) return;
+  ensureRunning(ac);
+  const base = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093];
+  const n = 2 + level; // 鳴らす音の数
+  const t0 = ac.currentTime + 0.01;
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i * (level >= 3 ? 0.07 : 0.09);
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = level >= 2 ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(base[Math.min(i, base.length - 1)] * (level >= 4 ? 1.06 : 1), t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (i === n - 1 ? 0.6 : 0.22));
+    o.connect(g).connect(ac.destination);
+    o.start(t);
+    o.stop(t + 0.7);
+  }
+}
+
 // ---------- 触覚 ----------
 let hapticLabel = null;
 function iosHapticLabel() {

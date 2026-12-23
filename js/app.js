@@ -10,6 +10,8 @@ import { renderCalendar } from './views/calendar.js';
 import { renderStats } from './views/stats.js';
 import { renderSettings } from './views/settings.js';
 import { renderRandom } from './views/random.js';
+import { renderGacha } from './views/gacha.js';
+import { renderGachaSetup } from './views/gachaSetup.js';
 
 const app = document.getElementById('app');
 
@@ -34,6 +36,8 @@ function mount(hash, animate) {
     else if (name === 'stats') ctrl = renderStats(el, go, arg);
     else if (name === 'settings') ctrl = renderSettings(el, go);
     else if (name === 'random') ctrl = renderRandom(el, go, arg);
+    else if (name === 'gacha') ctrl = renderGacha(el, go);
+    else if (name === 'gacha-setup') ctrl = renderGachaSetup(el, go);
     else ctrl = renderHome(el, go);
   } catch (e) {
     console.error(e);
