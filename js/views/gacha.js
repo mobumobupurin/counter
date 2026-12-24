@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { openSheet, toast, pressAnim, popAnim } from '../ui.js';
 import { click, haptic, fanfare } from '../feedback.js';
 import { tierBadge } from './gachaSetup.js';
+import { tabBarHTML, bindTabBar } from './tabs.js';
 
 // 画面を離れても保持
 const keep = { tags: new Set(), tagMode: 'any' };
@@ -75,11 +76,10 @@ export function renderGacha(root, nav) {
         <p class="gacha-pool"></p>
         <div class="gacha-links">
           <button class="book-entry" data-act="book">
-            <span class="be-label">${icon('grid', 18)}コレクション</span>
+            <span class="be-label">${icon('grid', 18)}図鑑</span>
             <span class="be-bar"><i></i></span>
             <span class="be-num"></span>
           </button>
-          <button class="feed-entry" data-act="feed" aria-label="当てた画像をTikTok風に見る">${icon('swipeUp', 20)}<span>見る</span></button>
         </div>
         <button class="gacha-rates" data-act="rates"></button>
         <div class="gacha-buttons">
@@ -88,8 +88,10 @@ export function renderGacha(root, nav) {
         </div>
       </main>
       <div class="random-empty" hidden></div>
+      ${tabBarHTML('gacha')}
     </div>`);
   root.appendChild(el);
+  bindTabBar(el);
 
   const pool = () => S.gachaPool(keep.tags, keep.tagMode);
 
@@ -357,10 +359,7 @@ export function renderGacha(root, nav) {
         nav('#/gacha-setup');
         break;
       case 'book':
-        nav('#/gacha-book');
-        break;
-      case 'feed':
-        nav('#/gacha-feed');
+        location.replace('#/gacha-book');
         break;
       case 'tag':
         openTagPicker();

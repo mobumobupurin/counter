@@ -29,6 +29,7 @@ const P = {
   swipeSide: '<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
   fitIn: '<rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="8" width="10" height="8" rx="1.5"/>',
   fitFill: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 3v18M16 3v18" opacity=".45"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   note: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h6M9 8h3"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',

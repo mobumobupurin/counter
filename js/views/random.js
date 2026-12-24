@@ -8,6 +8,7 @@ import { icon } from '../icons.js';
 import { openSheet, toast, pressAnim, popAnim, placeholderStyle, inkBurst } from '../ui.js';
 import { click, haptic } from '../feedback.js';
 import { tierBadge } from './gachaSetup.js';
+import { tabBarHTML, bindTabBar } from './tabs.js';
 
 // 画面を離れても保持する状態（通常のランダムと、ガチャで当てた画像だけのモードで別々）
 const makeKeep = () => ({
@@ -56,8 +57,10 @@ export function renderRandom(root, nav, startCid, opt = {}) {
         <button class="chip-btn glass" data-act="tag"></button>
       </header>
       <div class="random-empty" hidden></div>
+      ${ownedOnly ? tabBarHTML('gacha-feed') : ''}
     </div>`);
   root.appendChild(el);
+  if (ownedOnly) bindTabBar(el);
   const feed = $('.feed', el);
 
   /** @type {{cid:string, img:string, el:HTMLElement}[]} */
@@ -393,7 +396,7 @@ export function renderRandom(root, nav, startCid, opt = {}) {
         openTagPicker();
         break;
       case 'to-gacha':
-        history.back();
+        location.replace('#/gacha');
         break;
       case 'all':
         keep.tags = new Set();

@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS = {
   randomFill: false, // ランダム画面で画像を画面いっぱいに表示するか
   // ガチャのレア度（上ほどレア）。id は固定、name と rate（%）はユーザーが変更できる
   gachaOwned: {}, // ガチャで入手したカード（画像ID → 入手回数）
+  gachaHistory: [], // 引いた履歴（新しい順、最大 HISTORY_MAX 件）
   gachaTiers: [
     { id: 'LR', name: 'LR', rate: 1 },
     { id: 'UR', name: 'UR', rate: 3 },
@@ -123,6 +124,7 @@ export async function load() {
   for (const row of settings) if (row.key in DEFAULT_SETTINGS) s[row.key] = row.value;
   s.gachaTiers = normalizeTiers(s.gachaTiers);
   s.gachaOwned = s.gachaOwned && typeof s.gachaOwned === 'object' && !Array.isArray(s.gachaOwned) ? { ...s.gachaOwned } : {};
+  s.gachaHistory = Array.isArray(s.gachaHistory) ? s.gachaHistory.filter((x) => x && x.img && x.cid) : [];
   state.settings = s;
 }
 
@@ -687,14 +689,21 @@ export async function markOwned(results) {
   });
   // 同じ10連の中で同じカードが2回出たら、2枚目は NEW にしない（上で数えているので自然にそうなる）
   await setSetting('gachaOwned', owned);
+  // 履歴（新しい順）。10連はまとめて同じ時刻・同じ回にする
+  const t = Date.now();
+  const batch = results.map((r, i) => ({ cid: r.c.id, img: r.img, tier: r.tier, t, n: results.length, isNew: isNew[i] }));
+  await setSetting('gachaHistory', [...batch, ...state.settings.gachaHistory].slice(0, GACHA_HISTORY_MAX));
   const completed = [...new Set(results.map((r) => r.c.id))]
     .map((id) => state.byId.get(id))
     .filter((c) => c && !before.get(c.id) && completionOf(c).complete);
   return { isNew, completed, allComplete: !allBefore && completionAll().complete };
 }
 
+const GACHA_HISTORY_MAX = 500;
+
 export async function resetCollection() {
   await setSetting('gachaOwned', {});
+  await setSetting('gachaHistory', []);
 }
 
 /** n 回引く */

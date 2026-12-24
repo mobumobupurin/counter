@@ -1,6 +1,6 @@
 // オフライン対応用 Service Worker
 // アプリ本体を更新したら VERSION を上げる（ユーザーの記録データは IndexedDB にあり、ここでは消えない）
-const VERSION = 'v16';
+const VERSION = 'v17';
 const CACHE = `counter-${VERSION}`;
 const ASSETS = [
   './',
@@ -23,6 +23,8 @@ const ASSETS = [
   './js/views/gacha.js',
   './js/views/gachaSetup.js',
   './js/views/gachaBook.js',
+  './js/views/gachaHistory.js',
+  './js/views/tabs.js',
   './js/views/reorder.js',
   './js/views/detail.js',
   './js/views/calendar.js',

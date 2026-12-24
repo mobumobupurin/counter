@@ -13,6 +13,7 @@ import { renderRandom } from './views/random.js';
 import { renderGacha } from './views/gacha.js';
 import { renderGachaSetup } from './views/gachaSetup.js';
 import { renderGachaBook } from './views/gachaBook.js';
+import { renderGachaHistory } from './views/gachaHistory.js';
 
 const app = document.getElementById('app');
 
@@ -41,6 +42,7 @@ function mount(hash, animate) {
     else if (name === 'gacha-setup') ctrl = renderGachaSetup(el, go);
     else if (name === 'gacha-book') ctrl = renderGachaBook(el, go);
     else if (name === 'gacha-feed') ctrl = renderRandom(el, go, arg, { ownedOnly: true });
+    else if (name === 'gacha-history') ctrl = renderGachaHistory(el, go);
     else ctrl = renderHome(el, go);
   } catch (e) {
     console.error(e);
@@ -60,12 +62,29 @@ function unmount(p) {
   setTimeout(() => p.el.remove(), 260);
 }
 
+// ガチャモードの下タブ（タブどうしの切り替えは画面を積まず、入れ替える）
+const GACHA_TABS = ['gacha', 'gacha-book', 'gacha-feed', 'gacha-history'];
+const isTab = (hash) => GACHA_TABS.includes(route(hash).name);
+
 function sync() {
   closeAllSheets();
   const hash = location.hash || '#/';
   const norm = hash === '#' ? '#/' : hash;
   const idx = pages.findIndex((p) => p.hash === norm);
-  if (idx >= 0) {
+  const top = pages[pages.length - 1];
+  if (isTab(norm) && top && isTab(top.hash) && top.hash !== norm) {
+    // タブ切り替え：今のタブ画面を外して、新しいタブをアニメーションなしで出す
+    while (pages.length && isTab(pages[pages.length - 1].hash)) {
+      const p = pages.pop();
+      try {
+        p.ctrl.destroy?.();
+      } catch (e) {
+        console.error(e);
+      }
+      p.el.remove();
+    }
+    mount(norm, false);
+  } else if (idx >= 0) {
     // 戻る：上に積まれた画面を外す
     while (pages.length - 1 > idx) unmount(pages.pop());
     pages[idx].ctrl.onShow?.();

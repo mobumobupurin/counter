@@ -4122,3 +4122,169 @@ textarea {
     padding: 0 8px;
   }
 }
+
+/* ---------- ガチャの下タブ ---------- */
+.gacha-tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px);
+  background: rgba(14, 5, 16, 0.88);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+.screen .gacha-tabs {
+  position: absolute;
+}
+.gtab {
+  flex: 1;
+  max-width: 130px;
+  height: 52px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  font-weight: 700;
+  transition: color 0.15s, background 0.15s;
+}
+.gtab.on {
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 61, 139, 0.35), rgba(180, 77, 255, 0.35));
+}
+.gtab.on .ic {
+  filter: drop-shadow(0 0 6px rgba(255, 61, 139, 0.8));
+}
+/* タブのぶん下を空ける */
+.gacha-page .gacha-main {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 90px);
+}
+.gacha-book {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 100px);
+}
+.gacha-book.gacha-history,
+.screen:has(.gacha-book) {
+  background: #0d0409;
+}
+.owned-mode .feed {
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+}
+.owned-mode .page-bg {
+  bottom: 0;
+}
+.owned-mode .random-empty {
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+}
+.gacha-reveal {
+  z-index: 20;
+}
+
+/* ---------- 履歴 ---------- */
+.hist-summary {
+  margin-top: 10px;
+  text-align: center;
+}
+.hs-total {
+  font-size: 14px;
+  opacity: 0.85;
+}
+.hs-total b {
+  font-size: 22px;
+  margin: 0 2px;
+}
+.hist-group {
+  margin-top: 14px;
+}
+.hg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px 6px;
+  font-size: 12px;
+}
+.hg-kind {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.12);
+}
+.hg-time {
+  opacity: 0.7;
+}
+.hg-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+}
+@media (min-width: 600px) {
+  .hg-row {
+    grid-template-columns: repeat(10, 1fr);
+  }
+}
+.hist-card {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--t1), 0 0 0 3px var(--t2), 0 0 8px var(--glow-c);
+}
+.hist-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.hist-card .tier-badge {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+}
+.hist-card.locked {
+  background: linear-gradient(135deg, #2a1440, #120818);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.hist-card .q {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 900;
+  opacity: 0.3;
+}
+.hc-new {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  font-style: italic;
+  background: linear-gradient(135deg, #ff3d3d, #ff3d8b);
+}
+.hc-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 4px 3px;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+}

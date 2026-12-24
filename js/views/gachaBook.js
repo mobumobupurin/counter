@@ -6,8 +6,54 @@ import { toast, pressAnim, popAnim, confirmDialog, placeholderStyle } from '../u
 import { click, haptic } from '../feedback.js';
 import { tierBadge } from './gachaSetup.js';
 import { cardHTML, fillCard } from './gacha.js';
+import { tabBarHTML, bindTabBar } from './tabs.js';
 
 const keep = { showLocked: true };
+
+/** 入手済みカードを大きく表示（ここからカウントもできる） */
+export function openCardView(c, img, nav) {
+  const r = { c, img, tier: S.rarityOf(c, img) };
+  const ov = h(`
+    <div class="gacha-reveal single revealed on-top t-${esc(r.tier)} book-view">
+      <div class="rv-bg"></div>
+      <div class="rv-stage">${cardHTML(r)}</div>
+      <div class="rv-info">
+        <p class="bv-count">入手 ${S.ownedCount(img)}回</p>
+        <div class="rv-actions">
+          <button class="rv-btn like" data-r="like"><span class="heart">${icon('heart', 26)}</span><span>カウント</span><b class="rv-total"></b></button>
+          <button class="rv-btn" data-r="close">${icon('x', 22)}<span>閉じる</span></button>
+          <button class="rv-btn" data-r="detail">${icon('chevR', 22)}<span>詳細へ</span></button>
+        </div>
+      </div>
+    </div>`);
+  document.body.appendChild(ov);
+  fillCard(ov, r);
+  const paintTotal = () => ($('.rv-total', ov).textContent = `累計 ${fmtCount(S.total(c.id))}`);
+  paintTotal();
+  const close = () => {
+    ov.classList.add('closing');
+    setTimeout(() => ov.remove(), 200);
+  };
+  ov.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-r]');
+    if (!b) {
+      if (e.target.classList.contains('rv-bg')) close();
+      return;
+    }
+    if (b.dataset.r === 'like') {
+      click('up');
+      haptic();
+      pressAnim($('.heart', b));
+      S.increment(c.id).catch(() => toast('保存に失敗しました'));
+      paintTotal();
+      popAnim($('.rv-total', ov));
+    } else if (b.dataset.r === 'detail') {
+      close();
+      nav(`#/detail/${encodeURIComponent(c.id)}`);
+    } else close();
+  });
+}
+
 
 export function renderGachaBook(root, nav) {
   root.innerHTML = '';
@@ -15,15 +61,16 @@ export function renderGachaBook(root, nav) {
     <div class="gacha-book">
       <header class="nav-bar book-nav">
         <button class="back-btn" data-act="back">${icon('back', 22)}<span>戻る</span></button>
-        <h1 class="nav-title">コレクション</h1>
+        <h1 class="nav-title">図鑑</h1>
         <button class="text-btn small" data-act="toggle"></button>
       </header>
       <section class="book-summary"></section>
-      <button class="feed-wide" data-act="feed">${icon('swipeUp', 20)}<span>当てた画像をTikTok風に見る</span>${icon('chevR', 18)}</button>
       <div class="book-list"></div>
       <div class="book-foot"><button class="text-btn danger-text" data-act="reset">コレクションをリセット</button></div>
+      ${tabBarHTML('gacha-book')}
     </div>`);
   root.appendChild(el);
+  bindTabBar(el);
 
   function bar(owned, total) {
     const pct = total ? Math.floor((owned / total) * 100) : 0;
@@ -97,54 +144,9 @@ export function renderGachaBook(root, nav) {
     box.innerHTML = parts.join('') || '<div class="empty"><p class="empty-title">まだカードを持っていません</p><p>ガチャを引いて集めましょう。</p></div>';
   }
 
-  /** 入手済みカードを大きく表示（ここからカウントもできる） */
-  function openCard(c, img) {
-    const r = { c, img, tier: S.rarityOf(c, img) };
-    const ov = h(`
-      <div class="gacha-reveal single revealed on-top t-${esc(r.tier)} book-view">
-        <div class="rv-bg"></div>
-        <div class="rv-stage">${cardHTML(r)}</div>
-        <div class="rv-info">
-          <p class="bv-count">入手 ${S.ownedCount(img)}回</p>
-          <div class="rv-actions">
-            <button class="rv-btn like" data-r="like"><span class="heart">${icon('heart', 26)}</span><span>カウント</span><b class="rv-total"></b></button>
-            <button class="rv-btn" data-r="close">${icon('x', 22)}<span>閉じる</span></button>
-            <button class="rv-btn" data-r="detail">${icon('chevR', 22)}<span>詳細へ</span></button>
-          </div>
-        </div>
-      </div>`);
-    document.body.appendChild(ov);
-    fillCard(ov, r);
-    const paintTotal = () => ($('.rv-total', ov).textContent = `累計 ${fmtCount(S.total(c.id))}`);
-    paintTotal();
-    const close = () => {
-      ov.classList.add('closing');
-      setTimeout(() => ov.remove(), 200);
-    };
-    ov.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-r]');
-      if (!b) {
-        if (e.target.classList.contains('rv-bg')) close();
-        return;
-      }
-      if (b.dataset.r === 'like') {
-        click('up');
-        haptic();
-        pressAnim($('.heart', b));
-        S.increment(c.id).catch(() => toast('保存に失敗しました'));
-        paintTotal();
-        popAnim($('.rv-total', ov));
-      } else if (b.dataset.r === 'detail') {
-        close();
-        nav(`#/detail/${encodeURIComponent(c.id)}`);
-      } else close();
-    });
-  }
-
   el.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'back') return history.back();
-    if (act === 'feed') return nav('#/gacha-feed');
     if (act === 'toggle') {
       keep.showLocked = !keep.showLocked;
       paintSummary();
@@ -167,7 +169,7 @@ export function renderGachaBook(root, nav) {
     const card = e.target.closest('.book-card:not(.locked)');
     if (card) {
       const c = S.counter(card.closest('[data-cid]').dataset.cid);
-      if (c) openCard(c, card.dataset.img);
+      if (c) openCardView(c, card.dataset.img, nav);
     } else if (e.target.closest('.book-card.locked')) {
       haptic();
       toast('ガチャで当てると見られます');
