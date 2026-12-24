@@ -3,6 +3,7 @@ import * as S from '../store.js';
 import { h, $ } from '../util.js';
 import { icon } from '../icons.js';
 import { confirmDialog, toast } from '../ui.js';
+import { openCropper } from './cropper.js';
 
 /**
  * @param {string} cid カウンターID
@@ -17,6 +18,7 @@ export function openViewer(cid, startIndex = 0) {
         <button class="icon-btn glass" data-v="close" aria-label="閉じる">${icon('x', 20)}</button>
         <span class="viewer-count"></span>
         <div class="viewer-actions">
+          <button class="icon-btn glass" data-v="crop" aria-label="切り取り">${icon('crop', 19)}</button>
           <button class="icon-btn glass" data-v="first" aria-label="先頭にする">${icon('star', 19)}</button>
           <button class="icon-btn glass" data-v="delete" aria-label="この画像を削除">${icon('trash', 19)}</button>
         </div>
@@ -63,6 +65,24 @@ export function openViewer(cid, startIndex = 0) {
       index = 0;
       paint();
       toast('先頭に移動しました');
+    }
+    if (v === 'crop') {
+      const id = list()[index];
+      const rec = await S.imageRecord(id);
+      if (!rec) return;
+      const res = await openCropper({
+        source: rec.source || rec.blob,
+        aspects: ['original', 'square', 'portrait', 'landscape', 'wide'],
+        aspect: rec.crop?.aspect,
+        crop: rec.source ? rec.crop : null,
+        maxSize: 1800,
+        title: '画像を切り取り',
+        note: '元の画像はとっておくので、あとから何度でも切り直せます',
+      });
+      if (!res) return;
+      await S.recropImage(cid, id, res.blob, res.crop);
+      paint();
+      toast('切り取りました');
     }
     if (v === 'delete') {
       const ok = await confirmDialog({ title: 'この画像を削除しますか？', message: 'この操作は取り消せません。', ok: '削除', danger: true });

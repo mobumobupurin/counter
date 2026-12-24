@@ -90,7 +90,10 @@ export function renderGachaHistory(root, nav) {
     const card = e.target.closest('.hist-card:not(.locked)');
     if (card) {
       const c = S.counter(card.dataset.cid);
-      if (c) openCardView(c, card.dataset.img, nav);
+      // 履歴に出ている入手済みカードを、左右で順に見られるようにする
+      const list = [...el.querySelectorAll('.hist-card:not(.locked)')].map((b) => ({ cid: b.dataset.cid, img: b.dataset.img }));
+      const uniq = list.filter((x, i) => list.findIndex((y) => y.img === x.img) === i);
+      if (c) openCardView(c, card.dataset.img, nav, uniq);
     }
   });
 

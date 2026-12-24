@@ -542,6 +542,20 @@ export async function addGalleryImages(cid, files, onProgress) {
   return added.length;
 }
 
+/**
+ * 画像をあとからトリミングし直す（同じ画像IDのまま差し替えるので、図鑑の入手状況やレア度はそのまま）
+ * 最初に切り取るときは、今の画像を「元画像」として残し、何度でも元から切り直せるようにする
+ */
+export async function recropImage(cid, imgId, blob, crop) {
+  const rec = await db.get('images', imgId);
+  if (!rec) return;
+  const source = rec.source || rec.blob;
+  const thumb = rec.thumb ? await resizeImage(blob, THUMB_MAX) : null;
+  await db.put('images', { ...rec, id: imgId, blob, thumb, source, crop });
+  revokeImage(imgId);
+  emit({ type: 'counters', cid });
+}
+
 export async function removeGalleryImage(cid, imgId) {
   const c = state.byId.get(cid);
   if (!c) return;
