@@ -4140,7 +4140,8 @@ textarea {
   box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.08);
 }
 .screen .gacha-tabs {
-  position: absolute;
+  /* スクロールしても画面の一番下に留まる */
+  position: fixed;
 }
 .gtab {
   flex: 1;
