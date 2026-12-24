@@ -3,14 +3,14 @@ import * as S from '../store.js';
 import { h, esc, $, uid } from '../util.js';
 import { icon } from '../icons.js';
 import { openSheet, toast, placeholderStyle } from '../ui.js';
-import { openCropper } from './cropper.js';
+import { openCropper, ALL_ASPECTS } from './cropper.js';
 
 const ICON_MAX = 900; // ホーム用（カードは小さいので十分）
 const DETAIL_MAX = 1800; // 詳細画面用
 // 種類ごとのトリミング比率（アイコンはカードに合わせて正方形固定）
 const CROP_ASPECTS = {
   icon: ['square'],
-  detail: ['original', 'square', 'landscape', 'portrait', 'wide'],
+  detail: ALL_ASPECTS,
 };
 
 /** 新規登録（counter=null）または基本情報の編集 */

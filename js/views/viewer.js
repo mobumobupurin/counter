@@ -3,7 +3,7 @@ import * as S from '../store.js';
 import { h, $ } from '../util.js';
 import { icon } from '../icons.js';
 import { confirmDialog, toast } from '../ui.js';
-import { openCropper } from './cropper.js';
+import { openCropper, ALL_ASPECTS } from './cropper.js';
 
 /**
  * @param {string} cid カウンターID
@@ -72,7 +72,7 @@ export function openViewer(cid, startIndex = 0) {
       if (!rec) return;
       const res = await openCropper({
         source: rec.source || rec.blob,
-        aspects: ['original', 'square', 'portrait', 'landscape', 'wide'],
+        aspects: ALL_ASPECTS,
         aspect: rec.crop?.aspect,
         crop: rec.source ? rec.crop : null,
         maxSize: 1800,

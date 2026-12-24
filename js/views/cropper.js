@@ -13,10 +13,36 @@ const MAX_ZOOM = 8; // 枠いっぱいの何倍まで拡大できるか
 export const ASPECTS = {
   square: { label: '1:1', value: 1 },
   original: { label: '元の比率', value: null },
-  landscape: { label: '4:3', value: 4 / 3 },
-  portrait: { label: '3:4', value: 3 / 4 },
-  wide: { label: '16:9', value: 16 / 9 },
+  // 縦
+  tall: { label: '9:16', value: 9 / 16, dir: 'v' },
+  portrait: { label: '3:4', value: 3 / 4, dir: 'v' },
+  portrait23: { label: '2:3', value: 2 / 3, dir: 'v' },
+  // 横
+  wide: { label: '16:9', value: 16 / 9, dir: 'h' },
+  landscape: { label: '4:3', value: 4 / 3, dir: 'h' },
+  photo32: { label: '3:2', value: 3 / 2, dir: 'h' },
 };
+/** 詳細画像・ギャラリー用：元の比率と1:1、縦3種、横3種 */
+export const ALL_ASPECTS = ['original', 'square', 'tall', 'portrait', 'portrait23', 'wide', 'landscape', 'photo32'];
+
+/** 比率ボタン（形の小さな見本つき） */
+function aspectBtn(k) {
+  const a = ASPECTS[k];
+  const v = a.value;
+  // 見本の枠：長い辺を14pxに
+  const w = v ? Math.round(v >= 1 ? 14 : 14 * v) : 12;
+  const hgt = v ? Math.round(v >= 1 ? 14 / v : 14) : 12;
+  const shape = v ? `<i class="ar-shape" style="width:${w}px;height:${hgt}px"></i>` : '<i class="ar-shape free"></i>';
+  return `<button type="button" class="chip-btn small" data-aspect="${k}">${shape}${a.label}</button>`;
+}
+function aspectsHTML(aspects) {
+  if (aspects.length < 2) return '';
+  const base = aspects.filter((k) => !ASPECTS[k].dir);
+  const v = aspects.filter((k) => ASPECTS[k].dir === 'v');
+  const hz = aspects.filter((k) => ASPECTS[k].dir === 'h');
+  const row = (label, keys) => (keys.length ? `<div class="crop-aspects"><span class="field-label">${label}</span>${keys.map(aspectBtn).join('')}</div>` : '');
+  return `<div class="crop-aspect-rows">${row('比率', base)}${row('縦', v)}${row('横', hz)}</div>`;
+}
 
 /**
  * トリミング画面を開く
@@ -45,13 +71,7 @@ export function openCropper(o) {
           <button type="button" class="chip-btn small" data-fit="contain">${icon('fitIn', 16)}全体を入れる</button>
           <button type="button" class="chip-btn small" data-fit="cover">${icon('fitFill', 16)}枠いっぱい</button>
         </div>
-        ${
-          aspects.length > 1
-            ? `<div class="crop-aspects"><span class="field-label">比率</span>${aspects
-                .map((k) => `<button type="button" class="chip-btn small" data-aspect="${k}">${ASPECTS[k].label}</button>`)
-                .join('')}</div>`
-            : ''
-        }
+        ${aspectsHTML(aspects)}
         ${o.note ? `<p class="crop-note">${o.note}</p>` : ''}
         <p class="hint center">ドラッグで位置、ピンチやスライダーで大きさを調整（ダブルタップで枠いっぱいに戻ります）</p>
       </div>`);

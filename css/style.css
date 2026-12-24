@@ -4605,3 +4605,35 @@ textarea {
 .sheet-root {
   z-index: 170;
 }
+/* トリミングの比率：縦・横の行に分けて、形の見本つき */
+.crop-aspect-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.crop-aspect-rows .crop-aspects {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.crop-aspect-rows .crop-aspects .field-label {
+  width: 30px;
+  flex: none;
+  text-align: right;
+}
+.crop-aspect-rows .chip-btn {
+  flex: none;
+  gap: 6px;
+}
+.ar-shape {
+  display: inline-block;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.8;
+}
+.ar-shape.free {
+  width: 12px;
+  height: 12px;
+  border-style: dashed;
+}
