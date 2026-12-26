@@ -72,8 +72,13 @@ export function renderGacha(root, nav) {
         <button class="icon-btn glass" data-act="setup" aria-label="ガチャ設定">${icon('gear', 20)}</button>
       </header>
       <main class="gacha-main">
-        <h1 class="gacha-title">GACHA</h1>
-        <div class="gacha-orb" aria-hidden="true"><span></span></div>
+        <button class="gacha-hero" data-act="pull1" aria-label="パックを開ける（1回引く）">
+          <span class="hero-glow"></span>
+          <span class="pack">
+            <span class="pk-body"><span class="pk-foil"></span><span class="pk-logo">${icon('star', 40)}</span><span class="pk-name">${esc(S.settings().appName || 'カウンター')}</span></span>
+            <span class="pk-top"><span class="pk-foil"></span></span>
+          </span>
+        </button>
         <p class="gacha-pool"></p>
         <div class="gacha-links">
           <button class="book-entry" data-act="book">

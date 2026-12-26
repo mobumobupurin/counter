@@ -5604,3 +5604,41 @@ textarea {
   min-width: 70px;
   font-size: 18px;
 }
+
+/* ---------- ガチャ画面の真ん中：タイトルの代わりにパック ---------- */
+.gacha-hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(46vw, 200px, 30vh);
+  aspect-ratio: 5 / 8;
+  margin-bottom: 6px;
+}
+.gacha-hero > * {
+  grid-area: 1 / 1;
+}
+.gacha-hero .pack {
+  display: block;
+  width: 100%;
+  animation: pk-sway 2.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.55)) drop-shadow(0 16px 26px rgba(0, 0, 0, 0.5));
+}
+.gacha-hero .pk-body,
+.gacha-hero .pk-top {
+  display: flex;
+}
+.gacha-hero .pk-top {
+  display: block;
+}
+.hero-glow {
+  width: 220%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 140, 210, 0.35) 0, rgba(180, 90, 255, 0.15) 35%, transparent 62%);
+  animation: float 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.gacha-hero:active .pack {
+  transform: scale(0.95) rotate(-5deg);
+  animation: none;
+}
