@@ -2,6 +2,7 @@
 import * as S from '../store.js';
 import { h, esc, $, fmtYear, fmtCount, fmtMD, fmtYMD, fmtDayKeyLong, parseDayKey } from '../util.js';
 import { icon } from '../icons.js';
+import { openGalleryOrder } from './galleryOrder.js';
 import { openSheet, confirmDialog, toast, pressAnim, popAnim, placeholderStyle } from '../ui.js';
 import { click, haptic } from '../feedback.js';
 import { openCounterEditor, openTagEditor, openInfoEditor } from './editor.js';
@@ -52,7 +53,8 @@ export function renderDetail(root, nav, cid) {
       </section>
       <section class="section">
         <div class="section-head"><h2 class="section-title">ギャラリー <span class="gal-n"></span></h2>
-          <button class="text-btn" data-act="random-here">${icon('shuffle', 16)} ランダム</button></div>
+          <div class="gal-acts"><button class="text-btn" data-act="gal-order" hidden>${icon('reorder', 16)} 並び替え</button>
+          <button class="text-btn" data-act="random-here">${icon('shuffle', 16)} ランダム</button></div></div>
         <div class="gallery"></div>
         <input type="file" accept="image/*" multiple hidden class="gal-input">
       </section>
@@ -182,6 +184,7 @@ export function renderDetail(root, nav, cid) {
     const c = S.counter(cid);
     const box = $('.gallery', el);
     $('.gal-n', el).textContent = c.gallery.length ? `${c.gallery.length}枚` : '';
+    $('[data-act="gal-order"]', el).hidden = c.gallery.length < 2;
     const urls = await Promise.all(c.gallery.map((id) => S.thumbURL(id)));
     box.innerHTML =
       `<button class="gal-add" data-act="gal-add">${icon('plus', 24)}<span>画像を追加</span></button>` +
@@ -278,6 +281,9 @@ export function renderDetail(root, nav, cid) {
         break;
       case 'gal-add':
         galInput.click();
+        break;
+      case 'gal-order':
+        openGalleryOrder(cid);
         break;
       case 'random-here':
         nav(`#/random/${encodeURIComponent(cid)}`);
