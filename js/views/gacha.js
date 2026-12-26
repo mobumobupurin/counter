@@ -167,7 +167,15 @@ export function renderGacha(root, nav) {
   /** 白いパック（n枚入り） */
   function packHTML(n) {
     const name = esc(S.settings().appName || 'カウンター');
-    return `<div class="pack-wrap">
+    let gather = '';
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const d = 34 + Math.random() * 18;
+      gather += `<i style="--gx:${(Math.cos(a) * d).toFixed(1)}vmax;--gy:${(Math.sin(a) * d).toFixed(1)}vmax;--gr:${rand(80) - 40}deg;--gd:${(i % 7) * 40}ms">${icon('star', 14)}</i>`;
+    }
+    return `<div class="rv-gather" aria-hidden="true">${gather}<b class="rv-core"></b></div>
+    <div class="rv-bolt" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="62,-2 48,22 58,26 40,52 52,55 30,102" /><polyline class="b2" points="30,-2 42,18 34,22 50,44 41,47 70,102" /></svg></div>
+    <div class="pack-wrap">
       <div class="pk-halo"></div>
       <div class="pk-rays"></div>
       <div class="pk-ring"></div>
@@ -194,7 +202,33 @@ export function renderGacha(root, nav) {
   function playPack(ov, target, stepMs, timers, then) {
     const ladder = S.tiers().map((t) => t.id).reverse().slice(0, target + 1);
     const ring = $('.pk-ring', ov);
-    const T0 = 520;
+    // ① 裏向きのカードが集まって光になり、パックができる
+    const INTRO = 900;
+    ov.classList.add('gathering');
+    timers.push(
+      setTimeout(() => {
+        ov.classList.remove('gathering');
+        ov.classList.add('pk-born');
+        click('tap');
+        haptic('light');
+      }, INTRO)
+    );
+    timers.push(setTimeout(() => ov.classList.remove('pk-born'), INTRO + 580));
+    // ② 予兆：レアほど高い確率で稲妻が走る（たまにガセもある）
+    const omenRate = [0.07, 0.12, 0.35, 0.75, 1][target] ?? 0;
+    let T0 = INTRO + 600;
+    if (Math.random() < omenRate) {
+      timers.push(
+        setTimeout(() => {
+          ov.classList.add('omen');
+          if (target >= 4) ov.classList.add('omen2');
+          fanfare(1);
+          haptic('strong');
+        }, INTRO + 650)
+      );
+      timers.push(setTimeout(() => ov.classList.remove('omen', 'omen2'), INTRO + 1500));
+      T0 = INTRO + 1500;
+    }
     ladder.forEach((id, i) => {
       timers.push(
         setTimeout(() => {
@@ -249,7 +283,7 @@ export function renderGacha(root, nav) {
   }
 
   /** 演出のフェーズを片付ける */
-  const clearPhases = (ov) => ov.classList.remove('phase-pack', 'glowing', 'pk-rainbow', 'pack-shake', 'torn', 'tiering');
+  const clearPhases = (ov) => ov.classList.remove('phase-pack', 'gathering', 'pk-born', 'omen', 'omen2', 'glowing', 'pk-rainbow', 'pack-shake', 'torn', 'tiering');
 
   // ---------- 1回：パックが光って開く → カード ----------
   function showSingle(r, { animate = false, onTop = false, done = null } = {}) {
@@ -291,7 +325,7 @@ export function renderGacha(root, nav) {
       if (lv >= 2) confetti(ov, lv >= 3 ? 90 : 55);
       if (done) setTimeout(() => completeBanner(ov, done.completed, done.allComplete), 900);
     };
-    if (animate) playPack(ov, lv, 560, timers, reveal);
+    if (animate) playPack(ov, lv, 500, timers, reveal);
 
     ov.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-r]');
