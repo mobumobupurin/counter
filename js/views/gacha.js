@@ -141,7 +141,7 @@ export function renderGacha(root, nav) {
     else showTen(res, done);
   }
 
-  // ---------- 1回：演出 → 結果 ----------
+  // ---------- 演出の部品 ----------
   function particles(n, cls = '') {
     let s = '';
     for (let i = 0; i < n; i++) {
@@ -152,61 +152,125 @@ export function renderGacha(root, nav) {
     return `<div class="particles">${s}</div>`;
   }
 
-  /** カードパック（n枚入り） */
+  /** 紙吹雪（上から降ってくる） */
+  function confetti(container, n = 60) {
+    const colors = ['#ff4f9a', '#ffd23f', '#5ec8ff', '#9b6bff', '#4fe0a8', '#ff8a3d'];
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      s += `<i style="left:${Math.random() * 100}%;--c:${colors[rand(colors.length)]};--dl:${(Math.random() * 0.9).toFixed(2)}s;--du:${(2.2 + Math.random() * 1.8).toFixed(2)}s;--rx:${rand(720) - 360}deg;--sx:${(Math.random() * 80 - 40).toFixed(0)}px;--w:${5 + rand(5)}px"></i>`;
+    }
+    const box = h(`<div class="confetti" aria-hidden="true">${s}</div>`);
+    container.appendChild(box);
+    setTimeout(() => box.remove(), 5200);
+  }
+
+  /** 白いパック（n枚入り） */
   function packHTML(n) {
     const name = esc(S.settings().appName || 'カウンター');
     return `<div class="pack-wrap">
+      <div class="pk-halo"></div>
+      <div class="pk-rays"></div>
+      <div class="pk-ring"></div>
       <div class="pack">
-        <div class="pack-top"><span class="pack-cut"></span></div>
-        <div class="pack-body">
-          <div class="pack-sheen"></div>
-          <div class="pack-emblem">${icon('star', 46)}</div>
-          <div class="pack-name">${name}</div>
-          <div class="pack-sub">CARD PACK</div>
-          ${n > 1 ? `<div class="pack-count">×${n}</div>` : ''}
+        <div class="pk-body">
+          <div class="pk-foil"></div>
+          <div class="pk-logo">${icon('star', 40)}</div>
+          <div class="pk-name">${name}</div>
+          ${n > 1 ? `<div class="pk-count">×${n}</div>` : ''}
         </div>
-        <div class="pack-light"></div>
+        <div class="pk-top"><div class="pk-foil"></div></div>
       </div>
-      <p class="pack-hint">タップしてパックを開ける</p>
-    </div>`;
+    </div>
+    <div class="rv-tiername"></div>`;
   }
 
-  /** パックを破る（レアほど震えて、漏れる光が派手になる）→ 終わったら then() */
-  function tearPack(ov, lv, then) {
-    if (ov.dataset.torn) return;
-    ov.dataset.torn = '1';
-    const go = () => {
-      ov.classList.add('torn');
-      click('tap');
-      haptic(lv >= 2 ? 'strong' : 'light');
-      setTimeout(then, 520 + lv * 60);
-    };
-    if (lv >= 3) {
-      // 激アツ：パックが震えて光る
-      ov.classList.add('pack-shake');
-      haptic('strong');
-      setTimeout(go, 650);
-    } else go();
+  // 段階ごとの光の色（低い順に上がっていく）
+  const STEP_COLOR = { R: '#e8f0ff', SR: '#5aa8ff', SSR: '#b45cff', UR: '#ffc21a', LR: '#ff2d55' };
+
+  /**
+   * パックの光が R → … → 当たったレア度 まで段階的に上がる（昇格演出）。
+   * 終わったら破って、UR以上はレア度の名前を大きく出してから then()
+   */
+  function playPack(ov, target, stepMs, timers, then) {
+    const ladder = S.tiers().map((t) => t.id).reverse().slice(0, target + 1);
+    const ring = $('.pk-ring', ov);
+    const T0 = 520;
+    ladder.forEach((id, i) => {
+      timers.push(
+        setTimeout(() => {
+          ov.style.setProperty('--pk-c', STEP_COLOR[id] || '#fff');
+          ov.dataset.step = id;
+          ov.classList.add('glowing');
+          ov.classList.toggle('pk-rainbow', id === 'LR');
+          ring.classList.remove('pulse');
+          void ring.offsetWidth;
+          ring.classList.add('pulse');
+          if (i > 0) {
+            click('tap');
+            haptic(i >= 3 ? 'strong' : 'light');
+          }
+        }, T0 + i * stepMs)
+      );
+    });
+    const last = T0 + (ladder.length - 1) * stepMs;
+    let tearAt = last + 560;
+    if (target >= 3) {
+      timers.push(
+        setTimeout(() => {
+          ov.classList.add('pack-shake');
+          haptic('strong');
+        }, last + 320)
+      );
+      tearAt = last + 1000;
+    }
+    timers.push(
+      setTimeout(() => {
+        ov.classList.remove('pack-shake');
+        ov.classList.add('torn');
+        click('tap');
+        haptic(target >= 2 ? 'strong' : 'light');
+        if (target >= 3) {
+          // 白く光ったあと、レア度の名前をドーンと出す
+          timers.push(
+            setTimeout(() => {
+              const tid = ladder[ladder.length - 1];
+              const tn = $('.rv-tiername', ov);
+              tn.textContent = S.tierName(tid);
+              tn.className = `rv-tiername t-${tid}`;
+              ov.classList.add('tiering');
+              fanfare(2);
+              haptic('strong');
+            }, 480)
+          );
+          timers.push(setTimeout(then, 480 + 1150));
+        } else timers.push(setTimeout(then, 520));
+      }, tearAt)
+    );
   }
 
-  // ---------- 1回：パックを開ける → カードが出てくる → 表になる ----------
+  /** 演出のフェーズを片付ける */
+  const clearPhases = (ov) => ov.classList.remove('phase-pack', 'glowing', 'pk-rainbow', 'pack-shake', 'torn', 'tiering');
+
+  // ---------- 1回：パックが光って開く → カード ----------
   function showSingle(r, { animate = false, onTop = false, done = null } = {}) {
     const lv = levelOf(r.tier);
     const ov = h(`
       <div class="gacha-reveal single t-${esc(r.tier)} lv-${lv} ${animate ? 'phase-pack' : 'revealed'} ${onTop ? 'on-top' : ''}">
         <div class="rv-bg"></div>
+        <div class="rv-light"></div>
         <div class="rv-rays"></div>
-        <div class="rv-flash"></div>
         ${particles(lv >= 2 ? 40 : 18)}
         ${animate ? packHTML(1) : ''}
-        <div class="rv-stage">${cardHTML(r, animate ? 'face-down' : '')}</div>
+        <div class="rv-flash"></div>
+        <div class="rv-stage">${cardHTML(r)}</div>
         <div class="rv-info">
           <div class="rv-actions">
             <button class="rv-btn like" data-r="like"><span class="heart">${icon('heart', 26)}</span><span>カウント</span><b class="rv-total"></b></button>
-            <button class="rv-btn" data-r="again">${icon('shuffle', 22)}<span>${onTop ? '閉じる' : 'もう1回'}</span></button>
+            <button class="rv-btn again" data-r="again">${icon('shuffle', 22)}<span>${onTop ? '閉じる' : 'もう1回'}</span></button>
             <button class="rv-btn" data-r="detail">${icon('chevR', 22)}<span>詳細へ</span></button>
           </div>
         </div>
+        ${animate ? '<p class="rv-tap">タップでスキップ</p>' : ''}
         <button class="rv-close icon-btn glass" data-r="close" aria-label="閉じる">${icon('x', 20)}</button>
       </div>`);
     el.appendChild(ov);
@@ -220,27 +284,18 @@ export function renderGacha(root, nav) {
     const reveal = () => {
       if (ov.classList.contains('revealed')) return;
       timers.forEach(clearTimeout);
-      ov.classList.remove('phase-pack', 'rising');
+      clearPhases(ov);
       ov.classList.add('revealed');
-      $('.g-card', ov).classList.remove('face-down');
       fanfare(lv);
       haptic('strong');
+      if (lv >= 2) confetti(ov, lv >= 3 ? 90 : 55);
       if (done) setTimeout(() => completeBanner(ov, done.completed, done.allComplete), 900);
     };
-    const open = () =>
-      tearPack(ov, lv, () => {
-        // カードがパックから出てくる（裏向き）→ 少しして表に
-        ov.classList.add('rising');
-        timers.push(setTimeout(reveal, 750 + lv * 120));
-      });
+    if (animate) playPack(ov, lv, 560, timers, reveal);
 
     ov.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-r]');
-      if (!ov.classList.contains('revealed')) {
-        if (!ov.dataset.torn) open();
-        else if (ov.classList.contains('rising')) reveal();
-        return;
-      }
+      if (!ov.classList.contains('revealed')) return reveal(); // タップでスキップ
       if (!b) return;
       switch (b.dataset.r) {
         case 'like':
@@ -273,96 +328,95 @@ export function renderGacha(root, nav) {
     }
   }
 
-  // ---------- 10連：パックを開ける → 束を1枚ずつめくる → 一覧 ----------
+  // ---------- 10連：パックが光って開く → 10枚の裏面が順番にめくれる ----------
   function showTen(res, done = null) {
     const best = Math.max(...res.map((r) => levelOf(r.tier)));
+    const bestTier = res.find((r) => levelOf(r.tier) === best).tier;
+    const newCount = res.filter((r) => r.isNew).length;
     const ov = h(`
-      <div class="gacha-reveal ten lv-${best} phase-pack t-${esc(res.find((r) => levelOf(r.tier) === best).tier)}">
+      <div class="gacha-reveal ten lv-${best} phase-pack t-${esc(bestTier)}">
         <div class="rv-bg"></div>
+        <div class="rv-light"></div>
         <div class="rv-rays"></div>
         ${packHTML(res.length)}
-        <div class="ten-stack">
-          ${res
-            .map((r, i) => `<div class="stack-card t-${esc(r.tier)}" data-i="${i}" style="--i:${i}">${cardHTML(r, 'face-down')}</div>`)
-            .slice()
-            .reverse()
-            .join('')}
+        <div class="rv-flash"></div>
+        <div class="ten-head">
+          <p class="th-best">${tierBadge(bestTier)}<span>が出た！</span></p>
+          <p class="th-new">${newCount ? `<b>NEW</b> ${newCount}枚` : 'NEWはなし'}</p>
         </div>
-        <div class="stack-ui">
-          <span class="stack-count"></span>
-          <p class="stack-hint">タップでめくる</p>
-        </div>
-        <button class="stack-skip chip-btn glass" data-r="skip">スキップ ${icon('chevR', 14)}</button>
         <div class="ten-grid">
-          ${res.map((r, i) => `<button class="ten-slot" data-i="${i}">${cardHTML(r, 'small')}</button>`).join('')}
+          ${res.map((r, i) => `<button class="ten-slot lv-${levelOf(r.tier)}" data-i="${i}" style="--i:${i}">${cardHTML(r, 'small face-down')}</button>`).join('')}
         </div>
         <div class="rv-info">
           <div class="rv-actions">
-            <button class="rv-btn" data-r="again">${icon('shuffle', 22)}<span>もう10連</span></button>
+            <button class="rv-btn again" data-r="again">${icon('shuffle', 22)}<span>もう10連</span></button>
             <button class="rv-btn" data-r="close">${icon('x', 22)}<span>閉じる</span></button>
           </div>
-          <p class="rv-skip">カードを押すと大きく表示</p>
+          <p class="rv-skip"><span class="sk-wait">タップですぐに全部めくれます</span><span class="sk-done">カードを押すと大きく表示</span></p>
         </div>
       </div>`);
     el.appendChild(ov);
-    $$('.stack-card', ov).forEach((s) => fillCard(s, res[Number(s.dataset.i)]));
     $$('.ten-slot', ov).forEach((s, i) => fillCard(s, res[i]));
 
-    let cur = 0; // 今いちばん上のカード
-    let faceUp = false;
-    const cardEl = (i) => $(`.stack-card[data-i="${i}"]`, ov);
-    const paintCount = () => ($('.stack-count', ov).textContent = `${Math.min(cur + 1, res.length)} / ${res.length}`);
+    const timers = [];
+    const slots = $$('.ten-slot', ov);
+    const flipped = new Set();
 
-    const finish = () => {
-      if (ov.classList.contains('done')) return;
-      ov.classList.remove('phase-pack', 'phase-stack');
-      ov.classList.add('done');
-      fanfare(best);
-      if (done) setTimeout(() => completeBanner(ov, done.completed, done.allComplete), 700);
-    };
-    const flipTop = () => {
-      const c = cardEl(cur);
-      if (!c) return;
-      $('.g-card', c).classList.remove('face-down');
-      c.classList.add('up');
-      faceUp = true;
-      const lv = levelOf(res[cur].tier);
+    const flip = (i, quiet = false) => {
+      if (flipped.has(i)) return;
+      flipped.add(i);
+      const s = slots[i];
+      s.classList.remove('tease');
+      $('.g-card', s).classList.remove('face-down');
+      s.classList.add('flipped');
+      const lv = levelOf(res[i].tier);
+      if (quiet) return;
       if (lv >= 2) {
-        c.insertAdjacentHTML('beforeend', particles(lv >= 3 ? 30 : 16, 'small'));
-        ov.classList.remove('flash-hit');
-        void ov.offsetWidth;
-        ov.classList.add('flash-hit');
-        haptic('strong');
+        s.insertAdjacentHTML('beforeend', particles(lv >= 3 ? 26 : 14, 'small'));
         fanfare(Math.min(lv, 3));
+        haptic('strong');
       } else click('tap');
     };
-    const sendAway = () => {
-      const c = cardEl(cur);
-      if (c) c.classList.add('gone');
-      faceUp = false;
-      cur++;
-      if (cur >= res.length) setTimeout(finish, 250);
-      else paintCount();
+    const finish = () => {
+      if (ov.classList.contains('done')) return;
+      timers.forEach(clearTimeout);
+      ov.classList.remove('st-grid');
+      ov.classList.add('done');
+      if (best >= 2) confetti(ov, best >= 3 ? 90 : 50);
+      if (done) setTimeout(() => completeBanner(ov, done.completed, done.allComplete), 700);
     };
-    const open = () =>
-      tearPack(ov, best, () => {
-        ov.classList.remove('phase-pack');
-        ov.classList.add('phase-stack');
-        paintCount();
+    const flipAll = () => {
+      timers.forEach(clearTimeout);
+      slots.forEach((_, i) => flip(i, true));
+      fanfare(best);
+      haptic('strong');
+      setTimeout(finish, 450);
+    };
+    const startGrid = () => {
+      if (ov.classList.contains('st-grid') || ov.classList.contains('done')) return;
+      timers.forEach(clearTimeout);
+      timers.length = 0;
+      clearPhases(ov);
+      ov.classList.add('st-grid');
+      // 1枚ずつ順番にめくる。レアは裏のまま光って「溜め」てからめくる
+      let t = 650;
+      res.forEach((r, i) => {
+        const lv = levelOf(r.tier);
+        if (lv >= 2) {
+          timers.push(setTimeout(() => slots[i].classList.add('tease'), t));
+          t += 520;
+        }
+        timers.push(setTimeout(() => flip(i), t));
+        t += 240;
       });
+      timers.push(setTimeout(finish, t + 350));
+    };
+    playPack(ov, best, 420, timers, startGrid);
 
     ov.addEventListener('click', (e) => {
+      if (ov.classList.contains('phase-pack') || ov.classList.contains('torn') || ov.classList.contains('tiering')) return startGrid();
+      if (ov.classList.contains('st-grid')) return flipAll();
       const b = e.target.closest('[data-r]');
-      if (b?.dataset.r === 'skip') return finish();
-      if (ov.classList.contains('phase-pack')) {
-        if (!ov.dataset.torn) open();
-        return;
-      }
-      if (ov.classList.contains('phase-stack')) {
-        if (faceUp) sendAway();
-        else flipTop();
-        return;
-      }
       if (b) {
         if (b.dataset.r === 'again') {
           close();
@@ -374,6 +428,7 @@ export function renderGacha(root, nav) {
       if (slot) showSingle(res[Number(slot.dataset.i)], { onTop: true });
     });
     function close() {
+      timers.forEach(clearTimeout);
       ov.classList.add('closing');
       setTimeout(() => ov.remove(), 220);
     }
