@@ -15,6 +15,8 @@ export function tierBadge(id, name = S.tierName(id), size = '') {
 export function renderGachaSetup(root) {
   let paint = S.tiers()[2].id; // 割り当てに使うレア度（初期は SSR）
   let query = '';
+  let filter = 'all'; // 表示するレア度
+  let undoStack = []; // [{changes:[{cid, img, prev}]}]
 
   root.innerHTML = '';
   const el = h(`
@@ -34,10 +36,14 @@ export function renderGachaSetup(root) {
       <section class="section">
         <h2 class="section-title">画像のレア度</h2>
         <div class="paint-bar card-panel">
-          <p class="paint-hint">レア度を選んでから、画像をタップして割り当てます</p>
+          <div class="paint-top">
+            <p class="paint-hint">レア度を選んで、画像をタップ。<b>長押しのまま指をすべらせる</b>とまとめて塗れます</p>
+            <button class="chip-btn undo-btn" data-undo disabled>${icon('undo', 15)}元に戻す</button>
+          </div>
           <div class="paint-chips"></div>
         </div>
         <label class="search small">${icon('search', 16)}<input type="search" placeholder="カウンター名で検索" autocomplete="off"></label>
+        <div class="assign-filter" role="group" aria-label="表示するレア度"></div>
         <div class="assign-list"></div>
       </section>
     </div>`);
@@ -90,18 +96,33 @@ export function renderGachaSetup(root) {
       .join('');
   }
 
+  function paintFilter() {
+    const counts = { all: 0, off: 0 };
+    for (const t of S.tiers()) counts[t.id] = 0;
+    for (const c of S.counters())
+      for (const id of S.imagesOf(c)) {
+        counts.all++;
+        counts[S.rarityOf(c, id)] = (counts[S.rarityOf(c, id)] || 0) + 1;
+      }
+    $('.assign-filter', el).innerHTML = ['all', ...S.tiers().map((t) => t.id), 'off']
+      .map((id) => `<button class="af-chip ${filter === id ? 'on' : ''}" data-filter="${id}">${id === 'all' ? '<span class="af-all">すべて</span>' : tierBadge(id, undefined, 'mini')}<em>${counts[id] || 0}</em></button>`)
+      .join('');
+  }
+
   async function paintAssign() {
+    paintFilter();
     const box = $('.assign-list', el);
     const q = query.trim().toLowerCase();
     const list = [...S.counters()].sort(S.byOrder).filter((c) => !q || c.name.toLowerCase().includes(q));
-    const withImgs = list.filter((c) => S.imagesOf(c).length);
+    const shown = (c) => S.imagesOf(c).filter((id) => filter === 'all' || S.rarityOf(c, id) === filter);
+    const withImgs = list.filter((c) => shown(c).length);
     if (!withImgs.length) {
-      box.innerHTML = `<p class="muted pad center">${S.counters().length ? '該当するカウンターがありません' : 'まだカウンターがありません'}</p>`;
+      box.innerHTML = `<p class="muted pad center">${!S.counters().length ? 'まだカウンターがありません' : filter !== 'all' ? 'このレア度の画像はありません' : '該当するカウンターがありません'}</p>`;
       return;
     }
     const html = [];
     for (const c of withImgs) {
-      const imgs = S.imagesOf(c);
+      const imgs = shown(c);
       const urls = await Promise.all(imgs.map((id) => S.thumbURL(id)));
       html.push(`<div class="assign-group card-panel" data-cid="${esc(c.id)}">
         <div class="assign-head"><span class="assign-name">${esc(c.name)}</span>
@@ -110,7 +131,7 @@ export function renderGachaSetup(root) {
           ${imgs
             .map((id, i) => {
               const r = S.rarityOf(c, id);
-              return `<button class="assign-item ${r === 'off' ? 'is-off' : ''}" data-img="${esc(id)}"><img src="${urls[i] || ''}" alt="" loading="lazy">${tierBadge(r, undefined, 'mini')}</button>`;
+              return `<button class="assign-item t-${r} ${r === 'off' ? 'is-off' : ''}" data-img="${esc(id)}"><img src="${urls[i] || ''}" alt="" loading="lazy" draggable="false">${tierBadge(r, undefined, 'mini')}</button>`;
             })
             .join('')}
         </div>
@@ -130,29 +151,139 @@ export function renderGachaSetup(root) {
       for (const b of $$('[data-all]', el)) b.innerHTML = `まとめて ${tierBadge(paint, undefined, 'mini')} にする`;
       return;
     }
+    const f = e.target.closest('[data-filter]');
+    if (f) {
+      filter = f.dataset.filter;
+      haptic();
+      paintAssign();
+      return;
+    }
+    if (e.target.closest('[data-undo]')) return undo();
     const item = e.target.closest('.assign-item');
     if (item) {
-      const cid = item.closest('[data-cid]').dataset.cid;
+      if (Date.now() - strokeEnded < 400) return; // なぞり塗りの直後のクリックは無視
       haptic();
-      // 押した画像だけ見た目を即更新
-      item.querySelector('.tier-badge').outerHTML = tierBadge(paint, undefined, 'mini');
-      item.classList.toggle('is-off', paint === 'off');
-      item.animate([{ transform: 'scale(.9)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' });
-      await S.setRarity(cid, item.dataset.img, paint);
-      paintTiers();
+      const ch = applyLocal(item);
+      if (ch) await commit([ch]);
       return;
     }
     const all = e.target.closest('[data-all]');
     if (all) {
       const grp = all.closest('[data-cid]');
       const c = S.counter(grp.dataset.cid);
-      await S.setRarity(c.id, S.imagesOf(c), paint);
+      const changes = S.imagesOf(c)
+        .filter((id) => S.rarityOf(c, id) !== paint)
+        .map((id) => ({ cid: c.id, img: id, prev: S.rarityOf(c, id) }));
       haptic();
+      if (changes.length) await commit(changes);
       toast(`「${c.name}」の画像をすべて ${paint === 'off' ? '除外' : S.tierName(paint)} にしました`);
-      paintTiers();
       paintAssign();
     }
   });
+
+  /** 画像1枚の見た目をすぐ変える。変わったら {cid,img,prev} を返す */
+  function applyLocal(item) {
+    const cid = item.closest('[data-cid]').dataset.cid;
+    const c = S.counter(cid);
+    const img = item.dataset.img;
+    const prev = S.rarityOf(c, img);
+    item.animate([{ transform: 'scale(.88)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' });
+    if (prev === paint) return null;
+    item.querySelector('.tier-badge').outerHTML = tierBadge(paint, undefined, 'mini');
+    item.className = `assign-item t-${paint} ${paint === 'off' ? 'is-off' : ''}`;
+    return { cid, img, prev };
+  }
+
+  /** 変更を保存して、元に戻せるように記録する */
+  async function commit(changes) {
+    const byCid = new Map();
+    for (const ch of changes) {
+      if (!byCid.has(ch.cid)) byCid.set(ch.cid, []);
+      byCid.get(ch.cid).push(ch.img);
+    }
+    for (const [cid, imgs] of byCid) await S.setRarity(cid, imgs, paint);
+    undoStack.push(changes);
+    if (undoStack.length > 30) undoStack.shift();
+    $('[data-undo]', el).disabled = false;
+    paintTiers();
+    paintFilter();
+  }
+
+  async function undo() {
+    const changes = undoStack.pop();
+    if (!changes) return;
+    for (const ch of changes) await S.setRarity(ch.cid, ch.img, ch.prev);
+    $('[data-undo]', el).disabled = !undoStack.length;
+    haptic();
+    toast(`${changes.length}枚を元に戻しました`);
+    paintTiers();
+    paintAssign();
+  }
+
+  // ---------- 長押しして指をすべらせると、なぞった画像をまとめて塗る ----------
+  const HOLD_MS = 220;
+  let stroke = null; // {changes, done:Set, pointerId}
+  let holdTimer = null;
+  let startPt = null;
+  let strokeEnded = 0;
+  const list = $('.assign-list', el);
+  list.addEventListener('contextmenu', (e) => e.preventDefault());
+  list.addEventListener('pointerdown', (e) => {
+    const item = e.target.closest('.assign-item');
+    if (!item || stroke) return;
+    startPt = { x: e.clientX, y: e.clientY, id: e.pointerId, item };
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => beginStroke(startPt), e.pointerType === 'mouse' ? 120 : HOLD_MS);
+  });
+  function beginStroke(sp) {
+    if (!sp) return;
+    stroke = { changes: [], done: new Set(), pointerId: sp.id };
+    el.classList.add('painting');
+    haptic('strong');
+    paintOver(sp.item);
+  }
+  function paintOver(item) {
+    if (!item || stroke.done.has(item)) return;
+    stroke.done.add(item);
+    const ch = applyLocal(item);
+    if (ch) {
+      stroke.changes.push(ch);
+      haptic('light');
+    }
+  }
+  const onMove = (e) => {
+    if (!stroke) {
+      if (startPt && Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) > 8) {
+        clearTimeout(holdTimer); // すぐ動かした → スクロール
+        startPt = null;
+      }
+      return;
+    }
+    if (e.pointerId !== stroke.pointerId) return;
+    e.preventDefault();
+    paintOver(document.elementFromPoint(e.clientX, e.clientY)?.closest('.assign-list .assign-item'));
+  };
+  const onUp = async () => {
+    clearTimeout(holdTimer);
+    startPt = null;
+    if (!stroke) return;
+    const s = stroke;
+    stroke = null;
+    strokeEnded = Date.now();
+    el.classList.remove('painting');
+    if (s.changes.length) {
+      await commit(s.changes);
+      if (s.changes.length > 1) toast(`${s.changes.length}枚を ${paint === 'off' ? '除外' : S.tierName(paint)} にしました`);
+    }
+  };
+  // なぞっている間は画面がスクロールしないようにする（iOS）
+  const blockTouch = (e) => {
+    if (stroke) e.preventDefault();
+  };
+  document.addEventListener('touchmove', blockTouch, { passive: false });
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 
   $('.search input', el).addEventListener(
     'input',
@@ -165,5 +296,12 @@ export function renderGachaSetup(root) {
   paintTiers();
   paintChips();
   paintAssign();
-  return {};
+  return {
+    destroy() {
+      document.removeEventListener('touchmove', blockTouch);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    },
+  };
 }

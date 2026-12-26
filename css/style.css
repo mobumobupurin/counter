@@ -5479,3 +5479,128 @@ textarea {
 .src-item {
   touch-action: pan-y;
 }
+
+/* ---------- レア度の割り当て：見やすく・塗りやすく ---------- */
+.paint-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.paint-top .paint-hint {
+  flex: 1;
+  margin: 0;
+  line-height: 1.5;
+}
+.paint-hint b {
+  color: var(--text);
+}
+.undo-btn {
+  flex: none;
+  gap: 4px;
+}
+.undo-btn:disabled {
+  opacity: 0.35;
+}
+/* 画像の枠をレア度の色にして、ひと目で分かるように */
+.assign-item {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.assign-item img {
+  pointer-events: none;
+}
+.assign-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--t2, transparent);
+  pointer-events: none;
+}
+.assign-item.t-R::after,
+.assign-item.is-off::after {
+  box-shadow: none;
+}
+.assign-item .tier-badge {
+  z-index: 1;
+}
+/* なぞって塗っている間 */
+.painting .assign-list {
+  touch-action: none;
+}
+.painting .assign-item {
+  transition: transform 0.1s;
+}
+/* 表示するレア度のしぼりこみ */
+.assign-filter {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin: -2px 0 12px;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.assign-filter::-webkit-scrollbar {
+  display: none;
+}
+.af-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px 0 6px;
+  border-radius: 17px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.af-chip.on {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--accent-soft);
+}
+.af-chip em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.af-all {
+  padding-left: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.vb-tier {
+  height: 20px;
+  display: grid;
+  place-items: center;
+}
+.vb-tier .tier-badge {
+  height: 20px;
+  min-width: 34px;
+  font-size: 11px;
+}
+.rarity-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 2px 4px;
+}
+.rarity-pick .field-note {
+  width: 100%;
+  margin: 6px 0 0;
+}
+.rp-chip {
+  padding: 4px;
+  border-radius: 12px;
+}
+.rp-chip.on {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.rp-chip .tier-badge {
+  height: 40px;
+  min-width: 70px;
+  font-size: 18px;
+}

@@ -2,7 +2,9 @@
 import * as S from '../store.js';
 import { h, $ } from '../util.js';
 import { icon } from '../icons.js';
-import { confirmDialog, toast } from '../ui.js';
+import { confirmDialog, toast, openSheet } from '../ui.js';
+import { tierBadge } from './gachaSetup.js';
+import { haptic } from '../feedback.js';
 import { openCropper, ALL_ASPECTS } from './cropper.js';
 
 /**
@@ -20,6 +22,7 @@ export function openViewer(cid, startIndex = 0) {
         <span class="viewer-spacer"></span>
       </header>
       <footer class="viewer-bar">
+        <button data-v="rarity"><span class="vb-tier"></span><span>レア度</span></button>
         <button data-v="crop">${icon('crop', 20)}<span>切り取り</span></button>
         <button data-v="first">${icon('star', 20)}<span>先頭にする</span></button>
         <button data-v="delete" class="danger">${icon('trash', 20)}<span>削除</span></button>
@@ -37,6 +40,7 @@ export function openViewer(cid, startIndex = 0) {
     index = (index + ids.length) % ids.length;
     $('.viewer-count', root).textContent = `${index + 1} / ${ids.length}`;
     root.classList.toggle('single', ids.length < 2);
+    $('.vb-tier', root).innerHTML = tierBadge(S.rarityOf(S.counter(cid), ids[index]), undefined, 'mini');
     const url = await S.imageURL(ids[index]);
     img.src = url || '';
     if (dir) img.animate([{ opacity: 0.2, transform: `translateX(${dir * 30}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
@@ -66,6 +70,25 @@ export function openViewer(cid, startIndex = 0) {
       index = 0;
       paint();
       toast('先頭に移動しました');
+    }
+    if (v === 'rarity') {
+      const id = list()[index];
+      const cur = S.rarityOf(S.counter(cid), id);
+      const body = document.createElement('div');
+      body.className = 'rarity-pick';
+      body.innerHTML = [...S.tiers().map((t) => t.id), 'off']
+        .map((t) => `<button class="rp-chip ${t === cur ? 'on' : ''}" data-t="${t}">${tierBadge(t)}</button>`)
+        .join('') + '<p class="field-note">ガチャで出るときのレア度です。「除外」にするとガチャに出ません。</p>';
+      const sh = openSheet({ title: 'この画像のレア度', body });
+      body.addEventListener('click', async (ev) => {
+        const b = ev.target.closest('[data-t]');
+        if (!b) return;
+        haptic();
+        await S.setRarity(cid, id, b.dataset.t);
+        sh.close();
+        paint();
+        toast(b.dataset.t === 'off' ? 'ガチャに出ないようにしました' : `${S.tierName(b.dataset.t)} にしました`);
+      });
     }
     if (v === 'crop') {
       const id = list()[index];
