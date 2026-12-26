@@ -5460,3 +5460,22 @@ textarea {
   gap: 4px;
   padding-right: 14px;
 }
+/* シートの中身が長いときに確実にスクロールできるように */
+.sheet-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+}
+/* 登録した画像から選ぶ：大きめ3列で、指でスクロールしやすく */
+.src-grid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+@media (min-width: 600px) {
+  .src-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+}
+.src-item {
+  touch-action: pan-y;
+}

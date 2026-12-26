@@ -102,6 +102,54 @@ function enableSheetDrag(root, onDismiss) {
     hnd.style.touchAction = 'none';
     hnd.addEventListener('pointerdown', down);
   }
+  // 中身の部分も、いちばん上までスクロールしてある状態で下へスワイプしたら閉じる（iPhone のシートと同じ）
+  const body = root.querySelector('.sheet-body');
+  let bt = null;
+  body.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1 || matchMedia('(min-width: 700px) and (min-height: 500px)').matches) return;
+      // ドラッグ操作がある部品の上では使わない
+      if (e.target.closest('.cropper, .gorder-grid, input, textarea, select')) return;
+      const t = e.touches[0];
+      bt = { x: t.clientX, y: t.clientY, t: performance.now(), dy: 0, active: false, top: body.scrollTop <= 0 };
+    },
+    { passive: true }
+  );
+  body.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!bt) return;
+      const t = e.touches[0];
+      const dx = t.clientX - bt.x;
+      const dy = t.clientY - bt.y;
+      if (!bt.active) {
+        // 上端にいて、下向きにまっすぐ動かしたときだけ
+        if (!bt.top || dy < 6 || Math.abs(dx) > Math.abs(dy) || body.scrollTop > 0) {
+          if (Math.abs(dy) > 6 || Math.abs(dx) > 6) bt = null;
+          return;
+        }
+        bt.active = true;
+        sheet.style.transition = 'none';
+      }
+      e.preventDefault();
+      bt.dy = Math.max(0, dy);
+      sheet.style.transform = `translateY(${bt.dy}px)`;
+    },
+    { passive: false }
+  );
+  const bend = () => {
+    if (!bt) return;
+    const b = bt;
+    bt = null;
+    if (!b.active) return;
+    sheet.style.transition = '';
+    sheet.style.transform = '';
+    const v = b.dy / Math.max(1, performance.now() - b.t);
+    if (b.dy > Math.min(140, sheet.offsetHeight * 0.25) || (v > 0.6 && b.dy > 30)) onDismiss();
+  };
+  body.addEventListener('touchend', bend);
+  body.addEventListener('touchcancel', bend);
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', up);
