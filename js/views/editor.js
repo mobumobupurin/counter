@@ -98,9 +98,53 @@ export function openCounterEditor(counter, done) {
       return;
     }
     pickingKind = kind;
+    // 登録済みの画像があれば「アルバムから / 登録した画像から」を選べる
+    const own = ownImages(kind);
+    if (own.length) {
+      openSourcePicker(kind, own);
+      return;
+    }
     fileInput.value = '';
     fileInput.click();
   });
+
+  /** このカウンターに登録してある画像（ギャラリー＋アイコン/詳細）。今そのスロットにあるものは除く */
+  function ownImages(kind) {
+    if (!counter) return [];
+    const c = S.counter(counter.id);
+    if (!c) return [];
+    const cur = kind === 'icon' ? draft.iconImageId : draft.detailImageId;
+    const other = kind === 'icon' ? draft.detailImageId : draft.iconImageId;
+    return [...new Set([...(c.gallery || []), other].filter((id) => id && id !== cur))];
+  }
+
+  async function openSourcePicker(kind, ids) {
+    const urls = await Promise.all(ids.map((id) => S.thumbURL(id)));
+    const pb = h(`<div class="src-picker">
+      <button type="button" class="src-album">${icon('image', 20)}<span>アルバムから選ぶ</span>${icon('chevR', 16)}</button>
+      <p class="src-label">このカウンターに登録した画像から選ぶ</p>
+      <div class="src-grid">
+        ${ids.map((id, i) => `<button type="button" class="src-item" data-src="${esc(id)}"><img src="${urls[i] || ''}" alt="" loading="lazy"></button>`).join('')}
+      </div>
+    </div>`);
+    const sheet = openSheet({ title: kind === 'icon' ? 'アイコン画像を選ぶ' : '詳細画像を選ぶ', body: pb, wide: true });
+    pb.addEventListener('click', async (e) => {
+      if (e.target.closest('.src-album')) {
+        // iOS はタップの中で直接開かないとファイル選択が出ないので、先に開く
+        fileInput.value = '';
+        fileInput.click();
+        sheet.close();
+        return;
+      }
+      const it = e.target.closest('[data-src]');
+      if (!it) return;
+      sheet.close();
+      const rec = await S.imageRecord(it.dataset.src);
+      if (!rec) return toast('画像を読み込めませんでした');
+      // 元の画像から切り取り直す（登録した画像そのものは変えない）
+      await cropAndSave(kind, rec.source || rec.blob, null);
+    });
+  }
 
   /** 新しい画像IDを下書きに設定（このシートで作った古い画像は破棄） */
   function setImage(kind, id) {
