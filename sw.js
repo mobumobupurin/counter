@@ -1,6 +1,6 @@
 // オフライン対応用 Service Worker
 // アプリ本体を更新したら VERSION を上げる（ユーザーの記録データは IndexedDB にあり、ここでは消えない）
-const VERSION = 'v27';
+const VERSION = 'v28';
 const CACHE = `counter-${VERSION}`;
 const ASSETS = [
   './',

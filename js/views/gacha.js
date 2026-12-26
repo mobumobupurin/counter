@@ -226,7 +226,7 @@ export function renderGacha(root, nav) {
     );
     const tear = () => {
       torn = true;
-      ov.classList.remove('pack-shake', 'pk-ready');
+      ov.classList.remove('pack-shake', 'pk-ready', 'pk-charging');
       ov.classList.add('torn');
       click('tap');
       haptic(target >= 2 ? 'strong' : 'light');
@@ -245,29 +245,43 @@ export function renderGacha(root, nav) {
         timers.push(setTimeout(then, 480 + 1150));
       } else timers.push(setTimeout(then, 520));
     };
+    // 1回タップしたら、あとは自動で 段階的に光が上がる → ためる → ドン！
+    let started = false;
     return function tap() {
-      if (busy || torn) return;
+      if (busy || torn || started) return;
+      started = true;
+      ov.classList.remove('pk-ready');
+      ov.classList.add('pk-charging');
       bump();
-      if (step < ladder.length - 1) {
-        // 昇格！
-        step++;
-        apply();
-        click('up');
-        haptic(step >= 3 ? 'strong' : 'light');
-        busy = true;
-        timers.push(setTimeout(() => (busy = false), 260));
-      } else if (target >= 3) {
-        // 激アツ：震えてから破れる
-        busy = true;
-        ov.classList.add('pack-shake');
-        haptic('strong');
-        timers.push(setTimeout(tear, 650));
-      } else tear();
+      click('tap');
+      haptic('light');
+      let t = 380;
+      for (let i = 1; i < ladder.length; i++) {
+        timers.push(
+          setTimeout(() => {
+            step = i;
+            apply();
+            bump();
+            click('up');
+            haptic(i >= 3 ? 'strong' : 'light');
+          }, t)
+        );
+        t += Math.max(330, 520 - i * 50); // だんだん速く
+      }
+      // ため：震えながら光が強くなる（レアほど長く・激しく）
+      const holdMs = [450, 550, 700, 900, 1100][target] ?? 600;
+      timers.push(
+        setTimeout(() => {
+          ov.classList.add('pack-shake', `hold-${Math.min(target, 4)}`);
+          haptic(target >= 2 ? 'strong' : 'light');
+        }, t)
+      );
+      timers.push(setTimeout(tear, t + holdMs));
     };
   }
 
   /** 演出のフェーズを片付ける */
-  const clearPhases = (ov) => ov.classList.remove('phase-pack', 'pk-ready', 'glowing', 'pk-rainbow', 'pack-shake', 'torn', 'tiering');
+  const clearPhases = (ov) => ov.classList.remove('phase-pack', 'pk-ready', 'pk-charging', 'hold-0', 'hold-1', 'hold-2', 'hold-3', 'hold-4', 'glowing', 'pk-rainbow', 'pack-shake', 'torn', 'tiering');
 
   // ---------- 1回：パックが光って開く → カード ----------
   function showSingle(r, { animate = false, onTop = false, done = null } = {}) {
