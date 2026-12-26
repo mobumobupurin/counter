@@ -4940,7 +4940,12 @@ textarea {
   background: radial-gradient(circle at 50% 46%, #fff 0 30%, rgba(255, 255, 255, 0.92) 55%, rgba(235, 235, 240, 0.85));
 }
 .torn .rv-flash {
+  /* 破れたところから、そのレア度の色の光があふれる */
+  background: radial-gradient(circle at 50% 46%, #fff 0 16%, color-mix(in srgb, var(--pk-c) 55%, #fff) 42%, color-mix(in srgb, var(--pk-c) 80%, #000) 100%);
   animation: tear-flash 0.5s ease-in forwards;
+}
+.torn[data-step='R'] .rv-flash {
+  background: radial-gradient(circle at 50% 46%, #fff 0 22%, #d9d9de 60%, #9a9aa2);
 }
 @keyframes tear-flash {
   from { opacity: 0; transform: scale(0.25); border-radius: 50%; }
@@ -5173,127 +5178,44 @@ textarea {
   100% { opacity: 0.85; transform: translate(var(--sx), 110vh) rotate3d(1, 1, 0, var(--rx)); }
 }
 
-/* ---------- 開く前の演出 ---------- */
-/* ① 裏向きのカードが四方から吸い込まれて光の玉に → パック誕生 */
-.rv-gather {
-  position: absolute;
-  left: 50%;
-  top: 48%;
-  width: 0;
-  height: 0;
-  z-index: 3;
+/* ---------- ため：タップで光が上がる ---------- */
+.pack-wrap.bump {
+  animation: pk-bump 0.26s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes pk-bump {
+  35% { transform: scale(0.92); }
+  70% { transform: scale(1.05); }
+}
+.pk-ready .pack-wrap {
   pointer-events: none;
-  display: none;
 }
-.gathering .rv-gather {
-  display: block;
+.rv-tap {
+  font-size: 15px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.85);
+  animation: hint-blink 1.2s ease-in-out infinite;
 }
-.rv-gather i {
-  position: absolute;
-  width: 54px;
-  height: 74px;
-  margin: -37px 0 0 -27px;
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  background: linear-gradient(160deg, #fff, #e6e6ec);
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.5);
-  animation: gather-in 0.7s cubic-bezier(0.5, 0, 0.75, 0.6) var(--gd) both;
-}
-.rv-gather i svg {
-  padding: 3px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, #ff5ea4, #e0105e);
-  box-sizing: content-box;
-}
-@keyframes gather-in {
-  from { transform: translate(var(--gx), var(--gy)) rotate(var(--gr)) scale(1.2); opacity: 0; }
-  15% { opacity: 1; }
-  70% { opacity: 1; }
-  to { transform: translate(0, 0) rotate(calc(var(--gr) * 4)) scale(0.15); opacity: 0.2; }
-}
-.rv-core {
-  position: absolute;
-  width: 160px;
-  height: 160px;
-  margin: -80px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff 0 14%, rgba(255, 255, 255, 0.6) 30%, transparent 66%);
-  animation: core-grow 0.9s ease-in both;
-}
-@keyframes core-grow {
-  from { transform: scale(0.1); opacity: 0; }
-  70% { transform: scale(0.9); opacity: 1; }
-  to { transform: scale(1.3); opacity: 1; }
-}
-/* パックは光の中から現れる */
-.gathering .pack-wrap {
+.gacha-reveal:not(.pk-ready) .rv-tap {
   visibility: hidden;
 }
-.pk-born .pack {
-  animation: pk-born 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both, pk-sway 2.4s ease-in-out 0.55s infinite;
+@keyframes hint-blink {
+  50% { opacity: 0.35; }
 }
-@keyframes pk-born {
-  from { transform: rotate(-5deg) scale(0.2); filter: brightness(4) drop-shadow(0 0 30px #fff); }
-}
-.pk-born .rv-flash {
-  animation: flash 0.45s ease-out;
-}
-/* ② 予兆：稲妻 */
-.rv-bolt {
+.rv-skipbtn {
   position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  opacity: 0;
+  top: calc(env(safe-area-inset-top) + 14px);
+  right: calc(env(safe-area-inset-right) + 14px);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.12);
 }
-.rv-bolt svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.rv-bolt polyline {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 0.9;
-  stroke-linejoin: miter;
-  vector-effect: non-scaling-stroke;
-  stroke-width: 5px;
-  filter: drop-shadow(0 0 6px #9ad7ff) drop-shadow(0 0 16px #5ab0ff);
-}
-.rv-bolt .b2 {
+.gacha-reveal:is(.revealed, .st-grid, .done) .rv-skipbtn {
   display: none;
-}
-.omen .rv-bolt {
-  animation: bolt 0.75s steps(1) both;
-}
-.omen2 .rv-bolt .b2 {
-  display: inline;
-}
-.omen2 .rv-bolt polyline {
-  filter: drop-shadow(0 0 6px #ffe680) drop-shadow(0 0 18px #ff4fd8);
-}
-@keyframes bolt {
-  0% { opacity: 1; }
-  12% { opacity: 0; }
-  22% { opacity: 1; }
-  40% { opacity: 0.3; }
-  55%, 100% { opacity: 0; }
-}
-.omen .rv-bg {
-  animation: omen-flash 0.75s steps(1);
-}
-@keyframes omen-flash {
-  0%, 22% { filter: brightness(3.5); }
-  12%, 40% { filter: none; }
-}
-.omen .pack-wrap {
-  animation: pk-jolt 0.4s linear;
-}
-@keyframes pk-jolt {
-  20% { transform: translate(-6px, 3px); }
-  40% { transform: translate(5px, -4px); }
-  60% { transform: translate(-3px, 2px); }
-  80% { transform: translate(2px, -1px); }
 }

@@ -167,15 +167,7 @@ export function renderGacha(root, nav) {
   /** 白いパック（n枚入り） */
   function packHTML(n) {
     const name = esc(S.settings().appName || 'カウンター');
-    let gather = '';
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
-      const d = 34 + Math.random() * 18;
-      gather += `<i style="--gx:${(Math.cos(a) * d).toFixed(1)}vmax;--gy:${(Math.sin(a) * d).toFixed(1)}vmax;--gr:${rand(80) - 40}deg;--gd:${(i % 7) * 40}ms">${icon('star', 14)}</i>`;
-    }
-    return `<div class="rv-gather" aria-hidden="true">${gather}<b class="rv-core"></b></div>
-    <div class="rv-bolt" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="62,-2 48,22 58,26 40,52 52,55 30,102" /><polyline class="b2" points="30,-2 42,18 34,22 50,44 41,47 70,102" /></svg></div>
-    <div class="pack-wrap">
+    return `<div class="pack-wrap">
       <div class="pk-halo"></div>
       <div class="pk-rays"></div>
       <div class="pk-ring"></div>
@@ -196,94 +188,86 @@ export function renderGacha(root, nav) {
   const STEP_COLOR = { R: '#e8f0ff', SR: '#5aa8ff', SSR: '#b45cff', UR: '#ffc21a', LR: '#ff2d55' };
 
   /**
-   * パックの光が R → … → 当たったレア度 まで段階的に上がる（昇格演出）。
-   * 終わったら破って、UR以上はレア度の名前を大きく出してから then()
+   * パックの「ため」。タップするたびに光が R → SR → … と1段ずつ上がる。
+   * もう上がらないところでタップすると破れる（UR以上は震えてから）。
+   * 破ったあと、UR以上はレア度の名前を大きく出してから then()。
+   * 戻り値 tap() をタップのたびに呼ぶ
    */
-  function playPack(ov, target, stepMs, timers, then) {
+  function setupPack(ov, target, timers, then) {
     const ladder = S.tiers().map((t) => t.id).reverse().slice(0, target + 1);
     const ring = $('.pk-ring', ov);
-    // ① 裏向きのカードが集まって光になり、パックができる
-    const INTRO = 900;
-    ov.classList.add('gathering');
+    const wrap = $('.pack-wrap', ov);
+    let step = -1;
+    let busy = true;
+    let torn = false;
+    const apply = () => {
+      const id = ladder[step];
+      ov.style.setProperty('--pk-c', STEP_COLOR[id] || '#fff');
+      ov.dataset.step = id;
+      ov.classList.add('glowing');
+      ov.classList.toggle('pk-rainbow', id === 'LR');
+      ring.classList.remove('pulse');
+      void ring.offsetWidth;
+      ring.classList.add('pulse');
+    };
+    const bump = () => {
+      wrap.classList.remove('bump');
+      void wrap.offsetWidth;
+      wrap.classList.add('bump');
+    };
+    // パックが落ちてきたら、まず白く光って「タップ待ち」
     timers.push(
       setTimeout(() => {
-        ov.classList.remove('gathering');
-        ov.classList.add('pk-born');
-        click('tap');
-        haptic('light');
-      }, INTRO)
+        step = 0;
+        apply();
+        busy = false;
+        ov.classList.add('pk-ready');
+      }, 520)
     );
-    timers.push(setTimeout(() => ov.classList.remove('pk-born'), INTRO + 580));
-    // ② 予兆：レアほど高い確率で稲妻が走る（たまにガセもある）
-    const omenRate = [0.07, 0.12, 0.35, 0.75, 1][target] ?? 0;
-    let T0 = INTRO + 600;
-    if (Math.random() < omenRate) {
-      timers.push(
-        setTimeout(() => {
-          ov.classList.add('omen');
-          if (target >= 4) ov.classList.add('omen2');
-          fanfare(1);
-          haptic('strong');
-        }, INTRO + 650)
-      );
-      timers.push(setTimeout(() => ov.classList.remove('omen', 'omen2'), INTRO + 1500));
-      T0 = INTRO + 1500;
-    }
-    ladder.forEach((id, i) => {
-      timers.push(
-        setTimeout(() => {
-          ov.style.setProperty('--pk-c', STEP_COLOR[id] || '#fff');
-          ov.dataset.step = id;
-          ov.classList.add('glowing');
-          ov.classList.toggle('pk-rainbow', id === 'LR');
-          ring.classList.remove('pulse');
-          void ring.offsetWidth;
-          ring.classList.add('pulse');
-          if (i > 0) {
-            click('tap');
-            haptic(i >= 3 ? 'strong' : 'light');
-          }
-        }, T0 + i * stepMs)
-      );
-    });
-    const last = T0 + (ladder.length - 1) * stepMs;
-    let tearAt = last + 560;
-    if (target >= 3) {
-      timers.push(
-        setTimeout(() => {
-          ov.classList.add('pack-shake');
-          haptic('strong');
-        }, last + 320)
-      );
-      tearAt = last + 1000;
-    }
-    timers.push(
-      setTimeout(() => {
-        ov.classList.remove('pack-shake');
-        ov.classList.add('torn');
-        click('tap');
-        haptic(target >= 2 ? 'strong' : 'light');
-        if (target >= 3) {
-          // 白く光ったあと、レア度の名前をドーンと出す
-          timers.push(
-            setTimeout(() => {
-              const tid = ladder[ladder.length - 1];
-              const tn = $('.rv-tiername', ov);
-              tn.textContent = S.tierName(tid);
-              tn.className = `rv-tiername t-${tid}`;
-              ov.classList.add('tiering');
-              fanfare(2);
-              haptic('strong');
-            }, 480)
-          );
-          timers.push(setTimeout(then, 480 + 1150));
-        } else timers.push(setTimeout(then, 520));
-      }, tearAt)
-    );
+    const tear = () => {
+      torn = true;
+      ov.classList.remove('pack-shake', 'pk-ready');
+      ov.classList.add('torn');
+      click('tap');
+      haptic(target >= 2 ? 'strong' : 'light');
+      if (target >= 3) {
+        timers.push(
+          setTimeout(() => {
+            const tid = ladder[ladder.length - 1];
+            const tn = $('.rv-tiername', ov);
+            tn.textContent = S.tierName(tid);
+            tn.className = `rv-tiername t-${tid}`;
+            ov.classList.add('tiering');
+            fanfare(2);
+            haptic('strong');
+          }, 480)
+        );
+        timers.push(setTimeout(then, 480 + 1150));
+      } else timers.push(setTimeout(then, 520));
+    };
+    return function tap() {
+      if (busy || torn) return;
+      bump();
+      if (step < ladder.length - 1) {
+        // 昇格！
+        step++;
+        apply();
+        click('up');
+        haptic(step >= 3 ? 'strong' : 'light');
+        busy = true;
+        timers.push(setTimeout(() => (busy = false), 260));
+      } else if (target >= 3) {
+        // 激アツ：震えてから破れる
+        busy = true;
+        ov.classList.add('pack-shake');
+        haptic('strong');
+        timers.push(setTimeout(tear, 650));
+      } else tear();
+    };
   }
 
   /** 演出のフェーズを片付ける */
-  const clearPhases = (ov) => ov.classList.remove('phase-pack', 'gathering', 'pk-born', 'omen', 'omen2', 'glowing', 'pk-rainbow', 'pack-shake', 'torn', 'tiering');
+  const clearPhases = (ov) => ov.classList.remove('phase-pack', 'pk-ready', 'glowing', 'pk-rainbow', 'pack-shake', 'torn', 'tiering');
 
   // ---------- 1回：パックが光って開く → カード ----------
   function showSingle(r, { animate = false, onTop = false, done = null } = {}) {
@@ -304,7 +288,7 @@ export function renderGacha(root, nav) {
             <button class="rv-btn" data-r="detail">${icon('chevR', 22)}<span>詳細へ</span></button>
           </div>
         </div>
-        ${animate ? '<p class="rv-tap">タップでスキップ</p>' : ''}
+        ${animate ? '<p class="rv-tap">パックをタップ！</p><button class="rv-skipbtn" data-r="skip">スキップ ' + icon('chevR', 14) + '</button>' : ''}
         <button class="rv-close icon-btn glass" data-r="close" aria-label="閉じる">${icon('x', 20)}</button>
       </div>`);
     el.appendChild(ov);
@@ -325,11 +309,15 @@ export function renderGacha(root, nav) {
       if (lv >= 2) confetti(ov, lv >= 3 ? 90 : 55);
       if (done) setTimeout(() => completeBanner(ov, done.completed, done.allComplete), 900);
     };
-    if (animate) playPack(ov, lv, 500, timers, reveal);
+    const tapPack = animate ? setupPack(ov, lv, timers, reveal) : null;
 
     ov.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-r]');
-      if (!ov.classList.contains('revealed')) return reveal(); // タップでスキップ
+      if (!ov.classList.contains('revealed')) {
+        if (b?.dataset.r === 'skip' || ov.classList.contains('tiering')) return reveal();
+        if (ov.classList.contains('phase-pack') && !ov.classList.contains('torn')) tapPack();
+        return;
+      }
       if (!b) return;
       switch (b.dataset.r) {
         case 'like':
@@ -374,6 +362,8 @@ export function renderGacha(root, nav) {
         <div class="rv-rays"></div>
         ${packHTML(res.length)}
         <div class="rv-flash"></div>
+        <p class="rv-tap">パックをタップ！</p>
+        <button class="rv-skipbtn" data-r="skip">スキップ ${icon('chevR', 14)}</button>
         <div class="ten-head">
           <p class="th-best">${tierBadge(bestTier)}<span>が出た！</span></p>
           <p class="th-new">${newCount ? `<b>NEW</b> ${newCount}枚` : 'NEWはなし'}</p>
@@ -445,10 +435,15 @@ export function renderGacha(root, nav) {
       });
       timers.push(setTimeout(finish, t + 350));
     };
-    playPack(ov, best, 420, timers, startGrid);
+    const tapPack = setupPack(ov, best, timers, startGrid);
 
     ov.addEventListener('click', (e) => {
-      if (ov.classList.contains('phase-pack') || ov.classList.contains('torn') || ov.classList.contains('tiering')) return startGrid();
+      const sk = e.target.closest('[data-r="skip"]');
+      if (ov.classList.contains('phase-pack') || ov.classList.contains('tiering')) {
+        if (sk || ov.classList.contains('tiering')) return startGrid();
+        if (!ov.classList.contains('torn')) tapPack();
+        return;
+      }
       if (ov.classList.contains('st-grid')) return flipAll();
       const b = e.target.closest('[data-r]');
       if (b) {
