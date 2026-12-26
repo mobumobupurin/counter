@@ -1,4 +1,5 @@
 // ガチャの「履歴」タブ：引いたカードを新しい順に一覧
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $ } from '../util.js';
 import { icon } from '../icons.js';
@@ -23,7 +24,7 @@ export function renderGachaHistory(root, nav) {
   const el = h(`
     <div class="gacha-book gacha-history">
       <header class="nav-bar book-nav">
-        <button class="back-btn" data-act="back">${icon('back', 22)}<span>戻る</span></button>
+        <button class="back-btn" data-act="back">${icon('back', 22)}<span>ホーム</span></button>
         <h1 class="nav-title">引いた履歴</h1>
         <div class="nav-spacer"></div>
       </header>
@@ -85,7 +86,7 @@ export function renderGachaHistory(root, nav) {
 
   el.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'back') return history.back();
+    if (act === 'back') return back();
     if (act === 'to-gacha') return location.replace('#/gacha');
     const card = e.target.closest('.hist-card:not(.locked)');
     if (card) {

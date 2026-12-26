@@ -1,4 +1,5 @@
 // 統計グラフ（個別 / 全体）— 両者は同じ部品・同じデザインで描画する
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, $, $$, fmtYear, fmtYM, fmtCount, fmtDiff, fmtMD, fmtDayKeyLong, dayKey, addDays, addMonths, daysInMonth, startOfWeek, weekdayLabel } from '../util.js';
 import { icon } from '../icons.js';
@@ -21,7 +22,7 @@ export function renderStats(root, nav, target) {
   const cid = isAll ? null : target;
   if (!isAll && !S.counter(cid)) {
     root.innerHTML = `<div class="page"><header class="nav-bar"><button class="back-btn" data-back>${icon('back', 22)}戻る</button></header><div class="empty"><p class="empty-title">カウンターが見つかりません</p></div></div>`;
-    root.querySelector('[data-back]').onclick = () => history.back();
+    root.querySelector('[data-back]').onclick = () => back();
     return {};
   }
   const now = new Date();
@@ -266,7 +267,7 @@ export function renderStats(root, nav, target) {
       return;
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'back') history.back();
+    if (act === 'back') back();
     if (act === 'prev' || act === 'next') {
       const d = act === 'prev' ? -1 : 1;
       if (st.period === 'day') st.dayYM = addMonths(st.dayYM.year, st.dayYM.month, d);

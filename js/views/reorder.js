@@ -1,4 +1,5 @@
 // 並び替え画面（ホームと同じグリッドでドラッグ＆ドロップ）
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, $, $$, fitText } from '../util.js';
 import { icon } from '../icons.js';
@@ -36,10 +37,10 @@ export function renderReorder(root, nav) {
 
   el.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'cancel') history.back();
+    if (act === 'cancel') back();
     if (act === 'done') {
       await S.saveOrder(order);
-      history.back();
+      back();
     }
   });
 

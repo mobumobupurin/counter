@@ -17,12 +17,13 @@ export function openViewer(cid, startIndex = 0) {
       <header class="viewer-top">
         <button class="icon-btn glass" data-v="close" aria-label="閉じる">${icon('x', 20)}</button>
         <span class="viewer-count"></span>
-        <div class="viewer-actions">
-          <button class="icon-btn glass" data-v="crop" aria-label="切り取り">${icon('crop', 19)}</button>
-          <button class="icon-btn glass" data-v="first" aria-label="先頭にする">${icon('star', 19)}</button>
-          <button class="icon-btn glass" data-v="delete" aria-label="この画像を削除">${icon('trash', 19)}</button>
-        </div>
+        <span class="viewer-spacer"></span>
       </header>
+      <footer class="viewer-bar">
+        <button data-v="crop">${icon('crop', 20)}<span>切り取り</span></button>
+        <button data-v="first">${icon('star', 20)}<span>先頭にする</span></button>
+        <button data-v="delete" class="danger">${icon('trash', 20)}<span>削除</span></button>
+      </footer>
       <button class="viewer-nav prev" data-v="prev" aria-label="前の画像">${icon('chevL', 28)}</button>
       <button class="viewer-nav next" data-v="next" aria-label="次の画像">${icon('chevR', 28)}</button>
     </div>`);

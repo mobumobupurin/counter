@@ -1,4 +1,5 @@
 // ガチャ画面：登録した画像をレア度つきで引く。当たったものからそのままカウントできる
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $, $$, fmtCount } from '../util.js';
 import { icon } from '../icons.js';
@@ -65,7 +66,7 @@ export function renderGacha(root, nav) {
     <div class="gacha-page">
       <div class="gacha-rays" aria-hidden="true"></div>
       <header class="random-top gacha-top">
-        <button class="back-btn glass-pill" data-act="back">${icon('back', 22)}<span>戻る</span></button>
+        <button class="back-btn glass-pill" data-act="back">${icon('back', 22)}<span>ホーム</span></button>
         <div class="nav-spacer"></div>
         <button class="chip-btn glass" data-act="tag"></button>
         <button class="icon-btn glass" data-act="setup" aria-label="ガチャ設定">${icon('gear', 20)}</button>
@@ -537,7 +538,7 @@ export function renderGacha(root, nav) {
     if (!b) return;
     switch (b.dataset.act) {
       case 'back':
-        history.back();
+        back();
         break;
       case 'setup':
         nav('#/gacha-setup');

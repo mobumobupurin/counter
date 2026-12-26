@@ -1,4 +1,5 @@
 // コレクション：ガチャで集めたカードだけ見られる。未入手は「？」で隠す
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $, $$, fmtCount } from '../util.js';
 import { icon } from '../icons.js';
@@ -73,14 +74,20 @@ export function openCardView(c, img, nav, list = null) {
   document.addEventListener('keydown', onKey);
   // 左右スワイプ
   let sx = null;
-  ov.addEventListener('pointerdown', (e) => (sx = e.clientX));
+  let sy = null;
+  ov.addEventListener('pointerdown', (e) => ((sx = e.clientX), (sy = e.clientY)));
   ov.addEventListener('pointerup', (e) => {
     if (sx === null) return;
     const dx = e.clientX - sx;
-    sx = null;
-    if (Math.abs(dx) > 50 && !e.target.closest('[data-r]')) {
+    const dy = e.clientY - sy;
+    sx = sy = null;
+    if (e.target.closest('[data-r]')) return;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
       swiped = Date.now();
       move(dx < 0 ? 1 : -1);
+    } else if (dy > 90) {
+      swiped = Date.now();
+      close(); // 下へスワイプで閉じる
     }
   });
   let swiped = 0;
@@ -113,7 +120,7 @@ export function renderGachaBook(root, nav) {
   const el = h(`
     <div class="gacha-book">
       <header class="nav-bar book-nav">
-        <button class="back-btn" data-act="back">${icon('back', 22)}<span>戻る</span></button>
+        <button class="back-btn" data-act="back">${icon('back', 22)}<span>ホーム</span></button>
         <h1 class="nav-title">図鑑</h1>
         <div class="nav-spacer"></div>
       </header>
@@ -277,7 +284,7 @@ export function renderGachaBook(root, nav) {
   // ---------- 操作 ----------
   el.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'back') return history.back();
+    if (act === 'back') return back();
     if (act === 'clear') {
       keep.query = '';
       search.value = '';

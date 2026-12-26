@@ -1,4 +1,5 @@
 // カウンター詳細画面
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $, fmtYear, fmtCount, fmtMD, fmtYMD, fmtDayKeyLong, parseDayKey } from '../util.js';
 import { icon } from '../icons.js';
@@ -15,7 +16,7 @@ export function renderDetail(root, nav, cid) {
   const c0 = S.counter(cid);
   if (!c0) {
     root.innerHTML = `<div class="page"><header class="nav-bar"><button class="back-btn" data-back>${icon('back', 22)}戻る</button></header><div class="empty"><p class="empty-title">カウンターが見つかりません</p></div></div>`;
-    root.querySelector('[data-back]').onclick = () => history.back();
+    root.querySelector('[data-back]').onclick = () => back();
     return {};
   }
   if (!expanded.has(cid)) {
@@ -31,7 +32,7 @@ export function renderDetail(root, nav, cid) {
       <header class="nav-bar floating">
         <button class="back-btn" data-act="back">${icon('back', 22)}<span>戻る</span></button>
         <div class="nav-spacer"></div>
-        <button class="icon-btn glass" data-act="edit" aria-label="基本情報を編集">${icon('pencil', 19)}</button>
+        <button class="back-btn glass-pill edit-pill" data-act="edit" aria-label="名前・画像を編集">${icon('pencil', 17)}<span>編集</span></button>
       </header>
       <div class="hero"></div>
       <section class="detail-head">
@@ -247,7 +248,7 @@ export function renderDetail(root, nav, cid) {
     const c = S.counter(cid);
     switch (b.dataset.act) {
       case 'back':
-        history.back();
+        back();
         break;
       case 'edit':
         openCounterEditor(c);
@@ -307,7 +308,7 @@ export function renderDetail(root, nav, cid) {
         if (ok) {
           await S.deleteCounter(cid);
           toast('削除しました');
-          history.back();
+          back();
         }
         break;
       }

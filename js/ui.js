@@ -45,6 +45,7 @@ export function openSheet(o) {
     },
   };
   root.querySelector('.sheet-backdrop').addEventListener('click', () => api.close());
+  enableSheetDrag(root, () => (o.onLeft && o.left ? o.onLeft(api) : api.close()));
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-sheet]');
     if (!b) return;
@@ -67,6 +68,59 @@ export function openSheet(o) {
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('open')));
   return api;
 }
+
+/** シートの上の部分（つまみ・タイトル）を下へスワイプして閉じる */
+function enableSheetDrag(root, onDismiss) {
+  const sheet = root.querySelector('.sheet');
+  const handle = [root.querySelector('.sheet-grabber'), root.querySelector('.sheet-head')];
+  let st = null;
+  const down = (e) => {
+    if (e.target.closest('button, input, select, textarea, a')) return;
+    // iPad などで画面中央に出るシートは対象外（つまみも出ない）
+    if (matchMedia('(min-width: 700px) and (min-height: 500px)').matches) return;
+    st = { y: e.clientY, t: performance.now(), id: e.pointerId, dy: 0 };
+    sheet.style.transition = 'none';
+  };
+  const move = (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    st.dy = Math.max(0, e.clientY - st.y);
+    sheet.style.transform = `translateY(${st.dy}px)`;
+  };
+  const up = (e) => {
+    if (!st || (e && e.pointerId !== st.id)) return;
+    const { dy, t } = st;
+    st = null;
+    sheet.style.transition = '';
+    const v = dy / Math.max(1, performance.now() - t);
+    if (dy > Math.min(140, sheet.offsetHeight * 0.25) || (v > 0.6 && dy > 30)) {
+      sheet.style.transform = '';
+      onDismiss();
+    } else sheet.style.transform = '';
+  };
+  for (const hnd of handle) {
+    if (!hnd) continue;
+    hnd.style.touchAction = 'none';
+    hnd.addEventListener('pointerdown', down);
+  }
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+  new MutationObserver((_, obs) => {
+    if (!root.isConnected) {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      obs.disconnect();
+    }
+  }).observe(document.body, { childList: true });
+}
+
+// iPad のキーボード：Esc で一番上のシートを閉じる
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !stack.length) return;
+  if (document.querySelector('.dialog-root')) return;
+  stack[stack.length - 1].close();
+});
 
 export function closeAllSheets() {
   for (const s of [...stack]) s.close();

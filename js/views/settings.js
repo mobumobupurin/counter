@@ -1,4 +1,5 @@
 // アプリ設定
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $ } from '../util.js';
 import { icon } from '../icons.js';
@@ -86,7 +87,7 @@ export function renderSettings(root) {
   const fileInput = $('input[type=file]', el);
   el.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'back') history.back();
+    if (act === 'back') back();
     if (act === 'export') {
       try {
         toast('書き出し中…');

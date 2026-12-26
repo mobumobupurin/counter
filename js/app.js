@@ -3,6 +3,8 @@ import * as S from './store.js';
 import { todayKey, h } from './util.js';
 import { unlockAudioOnFirstGesture } from './feedback.js';
 import { closeAllSheets } from './ui.js';
+import { setBackImpl } from './nav.js';
+import { enableEdgeSwipeBack } from './swipeback.js';
 import { renderHome } from './views/home.js';
 import { renderReorder } from './views/reorder.js';
 import { renderDetail } from './views/detail.js';
@@ -25,7 +27,7 @@ function route(hash) {
   return { name: parts[0] || 'home', arg: parts[1] };
 }
 
-function mount(hash, animate) {
+function mount(hash, animate, direct = false) {
   const { name, arg } = route(hash);
   const el = h(`<div class="screen" data-screen="${name}"></div>`);
   app.appendChild(el);
@@ -49,7 +51,7 @@ function mount(hash, animate) {
     el.innerHTML = '<div class="page"><div class="empty"><p class="empty-title">画面を表示できませんでした</p><button class="primary-btn" onclick="location.hash=\'#/\'">ホームへ</button></div></div>';
   }
   if (animate) el.classList.add('enter');
-  pages.push({ hash, el, ctrl: ctrl || {} });
+  pages.push({ hash, el, ctrl: ctrl || {}, direct });
 }
 
 function unmount(p) {
@@ -68,14 +70,18 @@ const isTab = (hash) => GACHA_TABS.includes(route(hash).name);
 
 function sync() {
   closeAllSheets();
+  const wasInApp = inAppNav;
+  inAppNav = false;
   const hash = location.hash || '#/';
   const norm = hash === '#' ? '#/' : hash;
   const idx = pages.findIndex((p) => p.hash === norm);
   const top = pages[pages.length - 1];
   if (isTab(norm) && top && isTab(top.hash) && top.hash !== norm) {
     // タブ切り替え：今のタブ画面を外して、新しいタブをアニメーションなしで出す
+    let direct = false;
     while (pages.length && isTab(pages[pages.length - 1].hash)) {
       const p = pages.pop();
+      direct = direct || p.direct;
       try {
         p.ctrl.destroy?.();
       } catch (e) {
@@ -83,7 +89,7 @@ function sync() {
       }
       p.el.remove();
     }
-    mount(norm, false);
+    mount(norm, false, direct);
   } else if (idx >= 0) {
     // 戻る：上に積まれた画面を外す
     while (pages.length - 1 > idx) unmount(pages.pop());
@@ -93,8 +99,10 @@ function sync() {
       while (pages.length) unmount(pages.pop());
       mount('#/', false);
     } else {
-      if (!pages.length) mount('#/', false); // 直接URLで開いたときもホームを下に置く
-      mount(norm, true);
+      // 直接URLで開いた・再読み込みしたときもホームを下に置く（このときは履歴に戻り先がない）
+      const direct = !pages.length || !wasInApp;
+      if (!pages.length) mount('#/', false);
+      mount(norm, true, direct);
     }
   }
   updateVisibility();
@@ -107,10 +115,21 @@ function updateVisibility() {
   });
 }
 
+let inAppNav = false; // アプリ内のボタンで進んだか（ブラウザの履歴に戻り先があるか）
 export function go(hash) {
   if (location.hash === hash) return;
+  inAppNav = true;
   location.hash = hash;
 }
+
+/** 戻る：履歴に戻り先があれば戻る。なければ（直接開いた画面など）下の画面へ置き換えで戻る */
+function back() {
+  const top = pages[pages.length - 1];
+  if (!top || pages.length < 2) return;
+  if (top.direct) location.replace(pages[pages.length - 2].hash);
+  else history.back();
+}
+setBackImpl(back);
 
 function applyTheme() {
   const st = S.settings();
@@ -177,6 +196,7 @@ async function start() {
 
   sync();
   document.getElementById('boot')?.remove();
+  enableEdgeSwipeBack(app, () => pages.length >= 2, () => back());
 }
 
 start();

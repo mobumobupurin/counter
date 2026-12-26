@@ -1,4 +1,5 @@
 // ガチャ設定：レア度の名前と確率、画像ごとのレア度の割り当て
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $, $$, debounce } from '../util.js';
 import { icon } from '../icons.js';
@@ -119,7 +120,7 @@ export function renderGachaSetup(root) {
   }
 
   el.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-act="back"]')) return history.back();
+    if (e.target.closest('[data-act="back"]')) return back();
     const chip = e.target.closest('[data-paint]');
     if (chip) {
       paint = chip.dataset.paint;

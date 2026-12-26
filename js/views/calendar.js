@@ -1,4 +1,5 @@
 // カレンダー（個別 / 全体）
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $, fmtYM, fmtCount, dayKey, daysInMonth, addMonths, todayKey, weekdayLabel, fmtDayKeyLong } from '../util.js';
 import { icon } from '../icons.js';
@@ -13,7 +14,7 @@ export function renderCalendar(root, nav, target) {
   const cid = isAll ? null : target;
   if (!isAll && !S.counter(cid)) {
     root.innerHTML = `<div class="page"><header class="nav-bar"><button class="back-btn" data-back>${icon('back', 22)}戻る</button></header><div class="empty"><p class="empty-title">カウンターが見つかりません</p></div></div>`;
-    root.querySelector('[data-back]').onclick = () => history.back();
+    root.querySelector('[data-back]').onclick = () => back();
     return {};
   }
   const n = new Date();
@@ -95,7 +96,7 @@ export function renderCalendar(root, nav, target) {
       return;
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'back') history.back();
+    if (act === 'back') back();
     if (act === 'prev' || act === 'next') {
       ym = addMonths(ym.year, ym.month, act === 'prev' ? -1 : 1);
       monthState.set(target, ym);

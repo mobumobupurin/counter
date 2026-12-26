@@ -2,6 +2,7 @@
 //   上へスワイプ … 次のカウンター（ランダム）／ 下へスワイプ … 前に戻る
 //   横へスワイプ … 同じカウンターの別の画像
 //   ♥ボタン・ダブルタップ … カウント＋1
+import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $, $$, fmtCount, fmtYMD, parseDayKey, todayKey, debounce } from '../util.js';
 import { icon } from '../icons.js';
@@ -52,7 +53,7 @@ export function renderRandom(root, nav, startCid, opt = {}) {
       <img class="page-bg" alt="" aria-hidden="true">
       <div class="feed"></div>
       <header class="random-top">
-        <button class="back-btn glass-pill" data-act="back">${icon('back', 22)}<span>戻る</span></button>
+        <button class="back-btn glass-pill" data-act="back">${icon('back', 22)}<span>${ownedOnly ? 'ホーム' : '戻る'}</span></button>
         <div class="nav-spacer">${ownedOnly ? `<span class="mode-pill">${icon('star', 14)}<span>当てた画像</span></span>` : ''}</div>
         <button class="chip-btn glass" data-act="tag"></button>
       </header>
@@ -390,7 +391,7 @@ export function renderRandom(root, nav, startCid, opt = {}) {
     const s = slideOf(b);
     switch (b.dataset.act) {
       case 'back':
-        history.back();
+        back();
         break;
       case 'tag':
         openTagPicker();
