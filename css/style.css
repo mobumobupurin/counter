@@ -2935,11 +2935,11 @@ textarea {
    ガチャ
    ========================================================= */
 /* レア度の色 */
-.t-R { --t1: #e6ebf2; --t2: #8e9eab; --glow-c: rgba(210, 225, 255, 0.75); }
-.t-SR { --t1: #fff0a8; --t2: #d4a017; --glow-c: rgba(255, 205, 60, 0.85); }
-.t-SSR { --t1: #ffe259; --t2: #ff6fd8; --glow-c: rgba(255, 160, 220, 0.9); }
-.t-UR { --t1: #ff2d6f; --t2: #b44dff; --glow-c: rgba(255, 45, 140, 0.95); }
-.t-LR { --t1: #ffd700; --t2: #1b1b1b; --glow-c: rgba(255, 215, 0, 1); }
+.t-R { --step-c: #e3e9f2; --t1: #e6ebf2; --t2: #8e9eab; --glow-c: rgba(210, 225, 255, 0.75); }
+.t-SR { --step-c: #ffc93c; --t1: #fff0a8; --t2: #d4a017; --glow-c: rgba(255, 205, 60, 0.85); }
+.t-SSR { --step-c: #ff6fd8; --t1: #ffe259; --t2: #ff6fd8; --glow-c: rgba(255, 160, 220, 0.9); }
+.t-UR { --step-c: #d94dff; --t1: #ff2d6f; --t2: #b44dff; --glow-c: rgba(217, 77, 255, 0.95); }
+.t-LR { --step-c: #ffd700; --t1: #ffd700; --t2: #1b1b1b; --glow-c: rgba(255, 215, 0, 1); }
 
 .tier-badge {
   display: inline-flex;
@@ -4910,11 +4910,10 @@ textarea {
   initial-value: #fff;
 }
 @keyframes pk-rainbow {
-  0%, 100% { --pk-c: #ff2d55; }
-  20% { --pk-c: #ffc21a; }
-  40% { --pk-c: #3dffa8; }
-  60% { --pk-c: #3db8ff; }
-  80% { --pk-c: #c45cff; }
+  0%, 100% { --pk-c: #ffd700; }
+  25% { --pk-c: #ff4fd8; }
+  50% { --pk-c: #5ef0ff; }
+  75% { --pk-c: #b44dff; }
 }
 /* UR以上：破る直前に震える */
 .pack-shake .pack {
@@ -4978,13 +4977,11 @@ textarea {
   pointer-events: none;
 }
 .rv-tiername.t-UR {
-  background-image: linear-gradient(135deg, #ffe680, #ffb21a 50%, #fff3c4);
-  --glow-c: rgba(255, 190, 40, 0.9);
+  background-image: linear-gradient(135deg, #ff5a8f, #ff2d6f 35%, #b44dff);
 }
 .rv-tiername.t-LR {
-  background-image: linear-gradient(120deg, #a4ffd2, #8fe0ff 30%, #ffd1f4 55%, #ffe98a 80%, #a4ffd2);
+  background-image: linear-gradient(120deg, #ffd700, #fff6c4 25%, #ff4fd8 50%, #5ef0ff 75%, #ffd700);
   background-size: 250% 100%;
-  --glow-c: rgba(170, 255, 220, 0.7);
 }
 .tiering .rv-tiername {
   animation: tn-in 1.15s cubic-bezier(0.2, 1.2, 0.3, 1) forwards;

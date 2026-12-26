@@ -184,8 +184,21 @@ export function renderGacha(root, nav) {
     <div class="rv-tiername"></div>`;
   }
 
-  // 段階ごとの光の色（低い順に上がっていく）
-  const STEP_COLOR = { R: '#e8f0ff', SR: '#5aa8ff', SSR: '#b45cff', UR: '#ffc21a', LR: '#ff2d55' };
+  // 段階ごとの光の色：レア度バッジの色と同じにする（css の .t-R などの --step-c）
+  const stepColor = (() => {
+    const cache = {};
+    return (id) => {
+      if (!cache[id]) {
+        const probe = document.createElement('i');
+        probe.className = `t-${id}`;
+        probe.hidden = true;
+        document.body.appendChild(probe);
+        cache[id] = getComputedStyle(probe).getPropertyValue('--step-c').trim() || '#fff';
+        probe.remove();
+      }
+      return cache[id];
+    };
+  })();
 
   /**
    * パックの「ため」。タップするたびに光が R → SR → … と1段ずつ上がる。
@@ -202,7 +215,7 @@ export function renderGacha(root, nav) {
     let torn = false;
     const apply = () => {
       const id = ladder[step];
-      ov.style.setProperty('--pk-c', STEP_COLOR[id] || '#fff');
+      ov.style.setProperty('--pk-c', stepColor(id));
       ov.dataset.step = id;
       ov.classList.add('glowing');
       ov.classList.toggle('pk-rainbow', id === 'LR');
