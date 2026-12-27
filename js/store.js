@@ -566,6 +566,60 @@ export async function removeGalleryImage(cid, imgId) {
   emit({ type: 'counters', cid });
 }
 
+/**
+ * 画像の「指紋」（dHash 64bit を [上32bit, 下32bit] で）。かぶっている画像を探すのに使う。
+ * 切り取る前の元画像から作るので、切り取り方が違う同じ写真も見つけやすい。一度作ったら保存しておく
+ */
+export async function imageHash(id) {
+  const rec = await db.get('images', id);
+  if (!rec) return null;
+  if (rec.dh && rec.cs) return { dh: rec.dh, cs: rec.cs };
+  const src = rec.source || rec.thumb || rec.blob;
+  let bmp;
+  try {
+    bmp = await createImageBitmap(src);
+  } catch {
+    return null;
+  }
+  // まず 32x32 に縮めてから 9x8 に（縮め方の違いによるブレを減らす）
+  const c1 = document.createElement('canvas');
+  c1.width = c1.height = 32;
+  const x1 = c1.getContext('2d', { willReadFrequently: true });
+  x1.imageSmoothingQuality = 'high';
+  x1.drawImage(bmp, 0, 0, 32, 32);
+  bmp.close?.();
+  const c2 = document.createElement('canvas');
+  c2.width = 9;
+  c2.height = 8;
+  const x2 = c2.getContext('2d', { willReadFrequently: true });
+  x2.imageSmoothingQuality = 'high';
+  x2.drawImage(c1, 0, 0, 9, 8);
+  const px = x2.getImageData(0, 0, 9, 8).data;
+  const g = (x, y) => {
+    const i = (y * 9 + x) * 4;
+    return px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+  };
+  let hi = 0;
+  let lo = 0;
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      const bit = g(x, y) < g(x + 1, y) ? 1 : 0;
+      const n = y * 8 + x;
+      if (n < 32) hi = (hi | (bit << n)) >>> 0;
+      else lo = (lo | (bit << (n - 32))) >>> 0;
+    }
+  const dh = [hi, lo];
+  // 色の特徴：4x4 に分けた平均色（形が似ていても色が違う画像を見分ける）
+  const c3 = document.createElement('canvas');
+  c3.width = c3.height = 4;
+  const x3 = c3.getContext('2d', { willReadFrequently: true });
+  x3.imageSmoothingQuality = 'high';
+  x3.drawImage(c1, 0, 0, 4, 4);
+  const cs = [...x3.getImageData(0, 0, 4, 4).data].filter((_, i) => i % 4 !== 3);
+  await db.put('images', { ...rec, dh, cs });
+  return { dh, cs };
+}
+
 /** ギャラリー画像の並びを変える（先頭へ移動など） */
 export async function setGallery(cid, ids) {
   const c = state.byId.get(cid);

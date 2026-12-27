@@ -3,6 +3,7 @@ import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $ } from '../util.js';
 import { icon } from '../icons.js';
+import { openDupeFinder } from './dupes.js';
 import { toast, confirmDialog } from '../ui.js';
 
 export function renderSettings(root) {
@@ -52,6 +53,7 @@ export function renderSettings(root) {
         <div class="card-panel menu-list">
           <button class="menu-item" data-act="export">${icon('download', 18)}<span>バックアップを書き出す</span></button>
           <button class="menu-item" data-act="import">${icon('upload', 18)}<span>バックアップから復元</span></button>
+          <button class="menu-item" data-act="dupes">${icon('grid', 18)}<span>かぶっている画像を探す</span>${icon('chevR', 16)}</button>
         </div>
         <p class="field-note pad-x">記録はこの端末のブラウザ内に保存され、他の人や他の端末とは共有されません。Safari では「共有 → ホーム画面に追加」してから使うと、データが自動で消されにくくなります。機種変更の前などには、バックアップを書き出しておくと安心です。</p>
         <p class="field-note pad-x storage-info"></p>
@@ -88,6 +90,7 @@ export function renderSettings(root) {
   el.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'back') back();
+    if (act === 'dupes') return openDupeFinder();
     if (act === 'export') {
       try {
         toast('書き出し中…');
