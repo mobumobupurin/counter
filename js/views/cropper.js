@@ -13,6 +13,7 @@ const MAX_ZOOM = 8; // 枠いっぱいの何倍まで拡大できるか
 export const ASPECTS = {
   square: { label: '1:1', value: 1 },
   original: { label: '元の比率', value: null },
+  free: { label: '自由', value: null, free: true },
   // 縦
   tall: { label: '9:16', value: 9 / 16, dir: 'v' },
   portrait: { label: '3:4', value: 3 / 4, dir: 'v' },
@@ -23,7 +24,7 @@ export const ASPECTS = {
   photo32: { label: '3:2', value: 3 / 2, dir: 'h' },
 };
 /** 詳細画像・ギャラリー用：元の比率と1:1、縦3種、横3種 */
-export const ALL_ASPECTS = ['original', 'square', 'tall', 'portrait', 'portrait23', 'wide', 'landscape', 'photo32'];
+export const ALL_ASPECTS = ['original', 'free', 'square', 'tall', 'portrait', 'portrait23', 'wide', 'landscape', 'photo32'];
 
 /** 比率ボタン（形の小さな見本つき） */
 function aspectBtn(k) {
@@ -32,7 +33,7 @@ function aspectBtn(k) {
   // 見本の枠：長い辺を14pxに
   const w = v ? Math.round(v >= 1 ? 14 : 14 * v) : 12;
   const hgt = v ? Math.round(v >= 1 ? 14 / v : 14) : 12;
-  const shape = v ? `<i class="ar-shape" style="width:${w}px;height:${hgt}px"></i>` : '<i class="ar-shape free"></i>';
+  const shape = a.free ? `<i class="ar-shape free-crop"></i>` : v ? `<i class="ar-shape" style="width:${w}px;height:${hgt}px"></i>` : '<i class="ar-shape free"></i>';
   return `<button type="button" class="chip-btn small" data-aspect="${k}">${shape}${a.label}</button>`;
 }
 function aspectsHTML(aspects) {
@@ -60,7 +61,9 @@ export function openCropper(o) {
         <div class="crop-area" aria-label="トリミング。ドラッグで移動、ピンチで拡大縮小">
           <div class="crop-fill"><img alt="" draggable="false"></div>
           <img class="crop-img" alt="" draggable="false">
-          <div class="crop-window"><div class="crop-grid"><i></i><i></i><i></i><i></i></div></div>
+          <div class="crop-window"><div class="crop-grid"><i></i><i></i><i></i><i></i></div>
+            ${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((d) => `<b class="crop-handle h-${d}" data-h="${d}"></b>`).join('')}
+          </div>
         </div>
         <div class="crop-zoom">
           <button type="button" class="icon-btn subtle" data-z="-1" aria-label="縮小">${icon('minus', 20)}</button>
@@ -73,7 +76,8 @@ export function openCropper(o) {
         </div>
         ${aspectsHTML(aspects)}
         ${o.note ? `<p class="crop-note">${o.note}</p>` : ''}
-        <p class="hint center">ドラッグで位置、ピンチやスライダーで大きさを調整（ダブルタップで枠いっぱいに戻ります）</p>
+        <p class="hint center crop-hint-normal">ドラッグで位置、ピンチやスライダーで大きさを調整（ダブルタップで枠いっぱいに戻ります）</p>
+        <p class="hint center crop-hint-free">枠の角や辺をドラッグして、好きな形に切り取れます</p>
       </div>`);
 
     const area = $('.crop-area', body);
@@ -88,7 +92,10 @@ export function openCropper(o) {
     let nw = 0, nh = 0, AW = 0, AH = 0, W = 0, H = 0, ox = 0, oy = 0;
     let s = 1, coverS = 1, containS = 1, tx = 0, ty = 0;
 
-    const aspectValue = () => ASPECTS[aspectKey].value ?? nw / nh;
+    // 「自由」のときの比率（枠の角や辺をドラッグして変える）
+    let freeRatio = o.crop?.aspect === 'free' && o.crop.ratio ? o.crop.ratio : null;
+    const isFree = () => !!ASPECTS[aspectKey].free;
+    const aspectValue = () => (isFree() ? freeRatio || nw / nh : ASPECTS[aspectKey].value ?? nw / nh);
 
     function layout() {
       AW = area.clientWidth || 320;
@@ -166,12 +173,62 @@ export function openCropper(o) {
     }
 
     function currentCrop() {
-      return { cx: (W / 2 - tx) / s / nw, cy: (H / 2 - ty) / s / nh, zoom: s / coverS, aspect: aspectKey };
+      const c = { cx: (W / 2 - tx) / s / nw, cy: (H / 2 - ty) / s / nh, zoom: s / coverS, aspect: aspectKey };
+      if (isFree()) c.ratio = W / H;
+      return c;
     }
 
     function paintAspectButtons() {
       $$('[data-aspect]', body).forEach((b) => b.classList.toggle('active', b.dataset.aspect === aspectKey));
+      body.classList.toggle('free-mode', isFree());
     }
+
+    // ---------- 「自由」：枠の角や辺をドラッグして大きさ・形を変える ----------
+    const MIN = 48;
+    let resizing = null;
+    win.addEventListener('pointerdown', (e) => {
+      const hd = e.target.closest('[data-h]');
+      if (!hd || !isFree()) return;
+      e.stopPropagation();
+      hd.setPointerCapture(e.pointerId);
+      // 画像はエリア上で動かさない（枠だけ動く）
+      resizing = { id: e.pointerId, d: hd.dataset.h, x: e.clientX, y: e.clientY, L: ox, T: oy, R: ox + W, B: oy + H, ix: ox + tx, iy: oy + ty };
+      body.classList.add('resizing');
+    });
+    win.addEventListener('pointermove', (e) => {
+      if (!resizing || e.pointerId !== resizing.id) return;
+      const r = resizing;
+      const dx = e.clientX - r.x;
+      const dy = e.clientY - r.y;
+      let { L, T, R, B } = r;
+      // 画像からはみ出さないように（画像がエリアより小さいときはエリアまで）
+      const imgL = Math.max(0, r.ix), imgT = Math.max(0, r.iy);
+      const imgR = Math.min(AW, r.ix + nw * s), imgB = Math.min(AH, r.iy + nh * s);
+      if (r.d.includes('w')) L = Math.min(Math.max(imgL, L + dx), R - MIN);
+      if (r.d.includes('e')) R = Math.max(Math.min(imgR, R + dx), L + MIN);
+      if (r.d.includes('n')) T = Math.min(Math.max(imgT, T + dy), B - MIN);
+      if (r.d.includes('s')) B = Math.max(Math.min(imgB, B + dy), T + MIN);
+      ox = Math.round(L);
+      oy = Math.round(T);
+      W = Math.round(R - L);
+      H = Math.round(B - T);
+      for (const node of [win, fill]) Object.assign(node.style, { left: ox + 'px', top: oy + 'px', width: W + 'px', height: H + 'px' });
+      tx = r.ix - ox;
+      ty = r.iy - oy;
+      img.style.transform = `translate(${ox + tx}px, ${oy + ty}px) scale(${s})`;
+    });
+    const endResize = (e) => {
+      if (!resizing || e.pointerId !== resizing.id) return;
+      resizing = null;
+      body.classList.remove('resizing');
+      // 離したら、その形のまま枠を真ん中に大きく戻す（中身はそのまま拡大）
+      freeRatio = W / H;
+      coverS = Math.max(W / nw, H / nh);
+      const c = currentCrop();
+      animateTo(() => relayout(c, c.zoom));
+    };
+    win.addEventListener('pointerup', endResize);
+    win.addEventListener('pointercancel', endResize);
 
     // ---------- 操作（エリア全体で受け付ける） ----------
     const pointers = new Map();
@@ -259,6 +316,7 @@ export function openCropper(o) {
       const a = e.target.closest('[data-aspect]');
       if (a) {
         const c = currentCrop();
+        if (ASPECTS[a.dataset.aspect].free && !isFree()) freeRatio = W / H; // 今の形から始める
         aspectKey = a.dataset.aspect;
         paintAspectButtons();
         animateTo(() => relayout(c, Math.max(c.zoom, 0)));
