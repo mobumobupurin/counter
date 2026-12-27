@@ -3,7 +3,7 @@ import { back } from '../nav.js';
 import * as S from '../store.js';
 import { h, esc, $, $$, fmtCount } from '../util.js';
 import { icon } from '../icons.js';
-import { toast, pressAnim, popAnim, confirmDialog, placeholderStyle } from '../ui.js';
+import { toast, pressAnim, popAnim, confirmDialog, placeholderStyle, openSheet } from '../ui.js';
 import { click, haptic } from '../feedback.js';
 import { tierBadge } from './gachaSetup.js';
 import { cardHTML, fillCard } from './gacha.js';
@@ -245,34 +245,56 @@ export function renderGachaBook(root, nav) {
           return y.owned / y.total - x.owned / x.total || S.byOrder(a, b);
         });
       else counters.sort(S.byOrder);
+      // いつものアイコンで並べる。押すとそのカウンターのカードが見られる
+      const tiles = [];
       for (const c of counters) {
         const comp = S.completionOf(c);
         const cards = S.cardsOf(c).filter(passFilter);
         if (!cards.length) continue;
-        const folded = keep.collapsed.has(c.id);
-        const iconOwned = c.iconImageId && S.isOwned(c.iconImageId);
-        const iconUrl = iconOwned ? S.imageURLSync(c.iconImageId) || (await S.imageURL(c.iconImageId)) : null;
-        const urls = folded ? [] : await Promise.all(cards.map((img) => (S.isOwned(img) ? S.thumbURL(img) : null)));
-        cards.forEach((img) => S.isOwned(img) && shown.push({ cid: c.id, img }));
+        const iconUrl = c.iconImageId ? S.imageURLSync(c.iconImageId) || (await S.imageURL(c.iconImageId)) : null;
         const p = pct(comp.owned, comp.total);
-        html += `<section class="book-group ${comp.complete ? 'complete' : ''} ${folded ? 'folded' : ''}" data-cid="${esc(c.id)}">
-          <button class="bg-head" data-fold="${esc(c.id)}" aria-expanded="${!folded}">
-            <span class="bg-avatar">${iconUrl ? `<img src="${iconUrl}" alt="">` : '<span class="ph locked-ph">?</span>'}</span>
-            <span class="bg-text">
-              <span class="bg-name">${esc(c.name)}${comp.complete ? '<b class="comp-tag">COMPLETE</b>' : ''}</span>
-              <span class="bg-prog"><span class="be-bar"><i style="width:${p}%"></i></span><span class="be-num">${comp.owned}/${comp.total}</span></span>
-            </span>
-            ${icon('chevD', 18, 'bg-chev')}
-          </button>
-          ${folded ? '' : `<div class="book-grid">${cards.map((img, i) => cardTile(c, img, urls[i])).join('')}</div>`}
-        </section>`;
+        tiles.push(`<button class="book-tile ${comp.complete ? 'complete' : ''}" data-open="${esc(c.id)}" aria-label="${esc(c.name)} ${comp.owned}/${comp.total}">
+          <span class="bt-img">${iconUrl ? `<img src="${iconUrl}" alt="" loading="lazy">` : `<span class="ph" style="${placeholderStyle(c.name)}">${esc([...c.name][0] || '?')}</span>`}
+            <span class="bt-own">${comp.owned}/${comp.total}</span>${comp.complete ? '<b class="comp-tag">COMPLETE</b>' : ''}</span>
+          <span class="bt-text"><span class="bt-name">${esc(c.name)}</span><span class="be-bar"><i style="width:${p}%"></i></span></span>
+        </button>`);
       }
+      if (tiles.length) html = `<div class="book-tiles">${tiles.join('')}</div>`;
     }
     box.innerHTML =
       html ||
       `<div class="empty"><p class="empty-title">${keep.query ? '該当するカウンターがありません' : keep.filter === 'owned' ? 'まだカードを持っていません' : keep.filter === 'locked' ? '未入手のカードはありません' : 'カードがありません'}</p>${
         keep.filter === 'owned' ? '<p>ガチャを引いて集めましょう。</p>' : keep.filter === 'locked' ? '<p>全部集まっています！</p>' : ''
       }</div>`;
+  }
+
+  /** そのカウンターのカードを一覧で見る */
+  async function openCounterCards(cid) {
+    const c = S.counter(cid);
+    if (!c) return;
+    const comp = S.completionOf(c);
+    const cards = S.cardsOf(c).filter(passFilter);
+    const urls = await Promise.all(cards.map((img) => (S.isOwned(img) ? S.thumbURL(img) : null)));
+    const list = cards.filter((img) => S.isOwned(img)).map((img) => ({ cid, img }));
+    const body = h(`<div>
+      <div class="bc-head"><span class="be-bar"><i style="width:${pct(comp.owned, comp.total)}%"></i></span><span class="be-num">${comp.owned} / ${comp.total}</span>${comp.complete ? '<b class="comp-tag">COMPLETE</b>' : ''}</div>
+      <div class="book-grid">${cards.map((img, i) => cardTile(c, img, urls[i])).join('')}</div>
+      <button class="chip-btn bc-detail" data-detail>${icon('chevR', 16)}カウンターの詳細へ</button>
+    </div>`);
+    const sh = openSheet({ title: c.name, body, wide: true });
+    sh.el.classList.add('book-counter-sheet');
+    body.addEventListener('click', (e) => {
+      if (e.target.closest('[data-detail]')) {
+        sh.close();
+        return nav(`#/detail/${encodeURIComponent(cid)}`);
+      }
+      const card = e.target.closest('.book-card:not(.locked)');
+      if (card) return openCardView(c, card.dataset.img, nav, list);
+      if (e.target.closest('.book-card.locked')) {
+        haptic();
+        toast('ガチャで当てると見られます');
+      }
+    });
   }
 
   function paintAll() {
@@ -318,12 +340,10 @@ export function renderGachaBook(root, nav) {
       paintTools();
       return paintList();
     }
-    const fold = e.target.closest('[data-fold]');
-    if (fold) {
-      const id = fold.dataset.fold;
-      keep.collapsed.has(id) ? keep.collapsed.delete(id) : keep.collapsed.add(id);
+    const open = e.target.closest('[data-open]');
+    if (open) {
       haptic();
-      return paintList();
+      return openCounterCards(open.dataset.open);
     }
     const card = e.target.closest('.book-card:not(.locked)');
     if (card) {

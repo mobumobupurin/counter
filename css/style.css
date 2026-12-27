@@ -5897,3 +5897,131 @@ textarea {
 [data-sheet='right']:disabled {
   opacity: 0.35;
 }
+
+/* ---------- ガチャのホーム：画面に収まらないときはスクロールできるように ---------- */
+.gacha-main {
+  justify-content: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 96px); /* 下のタブの分 */
+}
+/* 余裕があるときは今までどおり真ん中に、はみ出すときは上から並べる */
+.gacha-main > :first-child {
+  margin-top: auto;
+}
+.gacha-main > :last-child {
+  margin-bottom: auto;
+}
+.gacha-main > * {
+  flex-shrink: 0;
+}
+
+/* ---------- 図鑑（カウンター別）：いつものアイコンで並べて、押すとカード ---------- */
+.book-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+@media (max-width: 520px) {
+  .book-tiles {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+.book-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  text-align: left;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.book-tile:active {
+  transform: scale(0.97);
+}
+.bt-img {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  background: var(--panel2);
+}
+.bt-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.bt-img .ph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 34px;
+  font-weight: 900;
+}
+.bt-own {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+.book-tile.complete .bt-own {
+  background: linear-gradient(135deg, #ffd700, #ff4fd8);
+}
+.bt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px 11px;
+}
+.bt-name {
+  font-size: 14px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-text .be-bar {
+  width: 100%;
+}
+.book-tile .comp-tag {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+}
+/* カウンターのカード一覧（シート） */
+.bc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.bc-head .be-bar {
+  flex: 1;
+}
+.bc-head .be-num {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.book-counter-sheet .book-grid {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+.book-counter-sheet .bc-detail {
+  margin-top: 14px;
+  width: 100%;
+}
+/* カード一覧のシートの上でも大きく見られるように */
+.gacha-reveal.book-view,
+.gacha-reveal.on-top.book-view {
+  z-index: 200;
+}
