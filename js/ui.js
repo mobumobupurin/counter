@@ -110,7 +110,7 @@ function enableSheetDrag(root, onDismiss) {
     (e) => {
       if (e.touches.length !== 1 || matchMedia('(min-width: 700px) and (min-height: 500px)').matches) return;
       // ドラッグ操作がある部品の上では使わない
-      if (e.target.closest('.cropper, .gorder-grid, input, textarea, select')) return;
+      if (e.target.closest('.cropper, .gorder-grid, .assign-grid, input, textarea, select')) return;
       const t = e.touches[0];
       bt = { x: t.clientX, y: t.clientY, t: performance.now(), dy: 0, active: false, top: body.scrollTop <= 0 };
     },

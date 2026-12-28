@@ -6025,3 +6025,67 @@ textarea {
 .gacha-reveal.on-top.book-view {
   z-index: 200;
 }
+
+/* ---------- ガチャ設定：カウンターをアイコンで並べる ---------- */
+.setup-lead {
+  margin: -4px 0 10px;
+}
+.st-hit {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.st-hit em {
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+}
+/* レア度ごとの枚数の帯 */
+.mix-bar {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--panel2);
+}
+.mix-bar i {
+  display: block;
+  min-width: 4px;
+  background: linear-gradient(90deg, var(--t1), var(--t2));
+}
+.mix-bar i.t-off {
+  background: rgba(255, 255, 255, 0.18);
+}
+/* シートの中：塗るレア度のバーは上に固定 */
+.assign-sheet .paint-bar {
+  position: sticky;
+  top: -2px;
+  z-index: 3;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.assign-sheet .assign-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.assign-sheet .assign-grid {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+}
+.assign-sheet .painting .assign-grid {
+  touch-action: none;
+}
